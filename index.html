@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>InnovateX 2026 — Clearance Protocol | MET E-Cell</title>
+  <meta name="description" content="Secure your entry to InnovateX 2026 — MET E-Cell's role-based innovation challenge. Begin clearance protocol now."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="styles.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body>
+
+<!-- ═══ AMBIENT CANVAS (Circuit nodes) ═══ -->
+<canvas id="ambientCanvas"></canvas>
+
+<!-- ═══ AMBIENT ORB (Ghost gradient) ═══ -->
+<div class="ambient-orb" id="ambientOrb"></div>
+
+<!-- ═══ LANDING OVERLAY ═══ -->
+<div class="landing-overlay" id="landing">
+  <div class="scanner-beam" id="scannerBeam"></div>
+  <div class="landing-logo" id="landingLogo">
+    <img src="logo.jpeg" alt="MET E-Cell"/>
+  </div>
+  <div class="landing-title" id="landingTitle"></div>
+  <div class="landing-tagline" id="landingTagline">The Role-Based Innovation Challenge</div>
+</div>
+
+<!-- ═══ MAIN PAGE ═══ -->
+<div class="page" id="page">
+
+  <!-- ── SIGNAL TRACE (Vertical progress) ── -->
+  <nav class="signal-trace" id="signalTrace" aria-label="Registration progress">
+    <div class="trace-line-bg"></div>
+    <div class="trace-line-fill" id="traceFill"></div>
+
+    <div class="trace-node active" id="tn0" data-section="0">
+      <span class="trace-node-num">01</span>
+      <span class="trace-node-label">Identity</span>
+    </div>
+    <div class="trace-node" id="tn1" data-section="1">
+      <span class="trace-node-num">02</span>
+      <span class="trace-node-label">Configuration</span>
+    </div>
+    <div class="trace-node" id="tn2" data-section="2">
+      <span class="trace-node-num">03</span>
+      <span class="trace-node-label">Intelligence</span>
+    </div>
+    <div class="trace-node" id="tn3" data-section="3">
+      <span class="trace-node-num">04</span>
+      <span class="trace-node-label">Mission Brief</span>
+    </div>
+  </nav>
+
+  <!-- ── CONTENT AREA ── -->
+  <main class="content-area">
+
+    <!-- Header -->
+    <header class="site-header">
+      <div class="logo-area">
+        <img src="logo.jpeg" alt="MET E-Cell Logo" class="logo-icon"/>
+        <div>
+          <div class="logo-text">MET E-CELL</div>
+          <span class="logo-sub">MET Bhujbal Knowledge City</span>
+        </div>
+      </div>
+      <div class="header-badge">● CLEARANCE OPEN</div>
+    </header>
+
+    <!-- Hero -->
+    <div class="hero">
+      <div class="hero-eyebrow">MET E-Cell Presents</div>
+      <h1 class="hero-title">INNOVA<span>TEX</span></h1>
+      <div class="hero-tagline">The Role-Based Innovation Challenge</div>
+      <div class="hero-meta">
+        <span><strong>25 March 2026</strong></span>
+        <span class="meta-dot"></span>
+        <span><strong>10:00 AM</strong></span>
+        <span class="meta-dot"></span>
+        <span>MET Bhujbal, Nashik</span>
+      </div>
+    </div>
+
+    <!-- ═══ CLEARANCE FORM ═══ -->
+    <form class="clearance-form" id="clearanceForm" autocomplete="on" novalidate>
+
+      <!-- ─── SECTION 0: MODE + PERSONAL IDENTITY ─── -->
+      <section class="form-section active" id="sec0" aria-label="Personal Identity">
+        <!-- Summary strip (shown when sealed) -->
+        <div class="summary-strip">
+          <div class="strip-icon">✓</div>
+          <div class="strip-text" id="strip0"></div>
+          <div class="strip-status">SECURED</div>
+        </div>
+
+        <div class="section-header">
+          <div class="section-num">STEP 01</div>
+          <h2 class="section-title" id="sec0Title">Your Clearance</h2>
+          <p class="section-desc">Establish your identity. Choose your mission configuration.</p>
+        </div>
+
+        <div class="section-content">
+          <!-- Mode Toggle -->
+          <div class="mode-toggle" role="radiogroup" aria-label="Participation type">
+            <div class="mode-toggle-slider" id="modeSlider"></div>
+            <button type="button" class="mode-option active" id="modeSolo" role="radio" aria-checked="true" onclick="setMode('individual')">
+              <span class="mode-label-icon">◆</span> SOLO
+            </button>
+            <button type="button" class="mode-option" id="modeTeam" role="radio" aria-checked="false" onclick="setMode('team')">
+              <span class="mode-label-icon">◆◆</span> TEAM
+            </button>
+          </div>
+
+          <div class="fields">
+            <div class="row-2">
+              <div class="field">
+                <label for="firstName">FIRST NAME <span class="req">*</span></label>
+                <input type="text" id="firstName" autocomplete="given-name" placeholder="Aarav"/>
+                <div class="field-error-msg" id="e-firstName">This field needs your attention</div>
+              </div>
+              <div class="field">
+                <label for="lastName">LAST NAME <span class="req">*</span></label>
+                <input type="text" id="lastName" autocomplete="family-name" placeholder="Shah"/>
+                <div class="field-error-msg" id="e-lastName">This field needs your attention</div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="email">EMAIL ADDRESS <span class="req">*</span></label>
+              <input type="email" id="email" autocomplete="email" placeholder="you@college.edu"/>
+              <div class="field-error-msg" id="e-email">Please enter a valid email address</div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label for="phone">PHONE NUMBER <span class="req">*</span></label>
+                <input type="tel" id="phone" autocomplete="tel" placeholder="+91 98765 43210"/>
+                <div class="field-error-msg" id="e-phone">This field needs your attention</div>
+              </div>
+              <div class="field">
+                <label for="year">YEAR OF STUDY <span class="req">*</span></label>
+                <select id="year">
+                  <option value="">Select year</option>
+                  <option>1st Year</option>
+                  <option>2nd Year</option>
+                  <option>3rd Year</option>
+                  <option>4th Year</option>
+                  <option>Postgraduate</option>
+                </select>
+                <div class="field-error-msg" id="e-year">This field needs your attention</div>
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field" style="position:relative;">
+                <label for="college">COLLEGE / INSTITUTION <span class="req">*</span></label>
+                <input type="text" id="college" autocomplete="organization" placeholder="MET Bhujbal Knowledge City"/>
+                <div class="autocomplete-dropdown" id="collegeDropdown"></div>
+                <div class="field-error-msg" id="e-college">This field needs your attention</div>
+              </div>
+              <div class="field">
+                <label for="dept">DEPARTMENT <span class="req">*</span></label>
+                <input type="text" id="dept" placeholder="Computer Engineering"/>
+                <div class="field-error-msg" id="e-dept">This field needs your attention</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <span></span>
+            <button type="button" class="btn btn-advance" onclick="advanceSection(0)">Secure Identity</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── SECTION 1: TEAM / SOLO CONFIGURATION ─── -->
+      <section class="form-section locked" id="sec1" aria-label="Team Configuration">
+        <div class="summary-strip">
+          <div class="strip-icon">✓</div>
+          <div class="strip-text" id="strip1"></div>
+          <div class="strip-status">SECURED</div>
+        </div>
+
+        <div class="section-header">
+          <div class="section-num">STEP 02</div>
+          <h2 class="section-title" id="sec1Title">Your Configuration</h2>
+          <p class="section-desc" id="sec1Desc">Configure your mission parameters.</p>
+        </div>
+
+        <div class="section-content">
+          <!-- SOLO block -->
+          <div id="soloBlock">
+            <div class="info-box">
+              <div class="info-box-title">⚡ About Your Role</div>
+              <p>As an individual operative, you'll be assigned a real corporate leadership role on the day — such as CEO, CTO, or CMO. Your challenge will be designed around that role. <strong>No preparation needed.</strong></p>
+            </div>
+            <div class="fields">
+              <div class="field">
+                <label for="soloExp">PREVIOUS EVENT EXPERIENCE</label>
+                <select id="soloExp">
+                  <option value="">Select experience level</option>
+                  <option>First time — no prior experience</option>
+                  <option>1–2 events</option>
+                  <option>3–5 events</option>
+                  <option>6+ events (experienced)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="soloSkills">KEY SKILLS <span class="req">*</span></label>
+                <input type="text" id="soloSkills" placeholder="e.g. Python, UI/UX, Marketing, Finance"/>
+                <div class="skill-tags" id="skillTags">
+                  <span class="skill-tag" onclick="appendSkill('Frontend')">Frontend</span>
+                  <span class="skill-tag" onclick="appendSkill('Machine Learning')">ML</span>
+                  <span class="skill-tag" onclick="appendSkill('Finance')">Finance</span>
+                  <span class="skill-tag" onclick="appendSkill('Design')">Design</span>
+                  <span class="skill-tag" onclick="appendSkill('Marketing')">Marketing</span>
+                  <span class="skill-tag" onclick="appendSkill('Backend')">Backend</span>
+                  <span class="skill-tag" onclick="appendSkill('Data Science')">Data Science</span>
+                  <span class="skill-tag" onclick="appendSkill('Strategy')">Strategy</span>
+                </div>
+                <div class="field-error-msg" id="e-soloSkills">Please enter at least one skill</div>
+              </div>
+              <div class="field" id="soloWhyField">
+                <label for="soloWhy">WHY INNOVATEX?</label>
+                <textarea id="soloWhy" placeholder="Tell us in a sentence or two why you want to participate..."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- TEAM block -->
+          <div id="teamBlock" style="display:none;">
+            <div class="info-box">
+              <div class="info-box-title">⚡ Team Mission</div>
+              <p>Your team will receive <strong>one shared role</strong> — plan for diverse thinking. Add your leader first. They'll receive the primary briefing.</p>
+            </div>
+            <div class="fields" style="margin-bottom:20px;">
+              <div class="row-2">
+                <div class="field">
+                  <label for="teamName">TEAM NAME <span class="req">*</span></label>
+                  <input type="text" id="teamName" placeholder="e.g. CircuitBreakers"/>
+                  <div class="field-error-msg" id="e-teamName">This field needs your attention</div>
+                </div>
+                <div class="field">
+                  <label for="teamSize">TEAM SIZE <span class="req">*</span></label>
+                  <select id="teamSize" onchange="buildMembers()">
+                    <option value="">Select size</option>
+                    <option value="2">2 members</option>
+                    <option value="3">3 members</option>
+                    <option value="4">4 members</option>
+                    <option value="5">5 members</option>
+                  </select>
+                  <div class="field-error-msg" id="e-teamSize">This field needs your attention</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="members-wrap" id="membersList"></div>
+            <div class="global-err" id="e-members">Please fill name and valid email for all team members.</div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-ghost" onclick="goBack(1)">← Back</button>
+            <button type="button" class="btn btn-advance" onclick="advanceSection(1)">Lock Configuration</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── SECTION 2: EVENT INTELLIGENCE ─── -->
+      <section class="form-section locked" id="sec2" aria-label="Event Details">
+        <div class="summary-strip">
+          <div class="strip-icon">✓</div>
+          <div class="strip-text" id="strip2"></div>
+          <div class="strip-status">SECURED</div>
+        </div>
+
+        <div class="section-header">
+          <div class="section-num">STEP 03</div>
+          <h2 class="section-title">Event Intelligence</h2>
+          <p class="section-desc">Final data points before your mission brief.</p>
+        </div>
+
+        <div class="section-content">
+          <div class="info-box" style="margin-bottom:24px;">
+            <div class="info-box-title">⚙️ How InnovateX Works</div>
+            <p>On the day, your team will be assigned a <strong>random corporate role</strong> (CEO, CFO, CTO, CMO, etc.). You'll receive a real-world business problem and have time to build and pitch your solution.</p>
+          </div>
+
+          <div class="fields">
+            <div class="field">
+              <label for="source">HOW DID YOU HEAR ABOUT INNOVATEX? <span class="req">*</span></label>
+              <select id="source" onchange="checkSource()">
+                <option value="">Select source</option>
+                <option>Instagram (@ecell_met)</option>
+                <option>College notice board</option>
+                <option>Friend / word of mouth</option>
+                <option>WhatsApp group</option>
+                <option>Faculty / professor</option>
+                <option>Website (ecellmet.com)</option>
+                <option>Other</option>
+              </select>
+              <div class="field-error-msg" id="e-source">Please select an option</div>
+              <!-- Source conditional prompt -->
+              <div class="source-prompt" id="sourcePrompt">
+                <div class="source-prompt-text">Nice. What caught your eye?</div>
+                <input type="text" id="sourceDetail" placeholder="A word or two..." style="height:42px; font-size:13px;"/>
+              </div>
+            </div>
+            <div class="field">
+              <label for="domain">PREFERRED DOMAIN / INDUSTRY</label>
+              <select id="domain">
+                <option value="">No preference</option>
+                <option>Technology & Software</option>
+                <option>Healthcare & MedTech</option>
+                <option>Finance & Fintech</option>
+                <option>Education & EdTech</option>
+                <option>Sustainability & CleanTech</option>
+                <option>Retail & E-Commerce</option>
+                <option>Agriculture & FoodTech</option>
+                <option>Manufacturing & Industry 4.0</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="dietary">DIETARY / ACCESSIBILITY REQUIREMENTS</label>
+              <input type="text" id="dietary" placeholder="e.g. Vegetarian, wheelchair access (leave blank if none)"/>
+            </div>
+            <div class="field">
+              <label for="notes">ANYTHING ELSE?</label>
+              <textarea id="notes" placeholder="Optional message for the organising team..."></textarea>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-ghost" onclick="goBack(2)">← Back</button>
+            <button type="button" class="btn btn-advance" onclick="advanceSection(2)">Compile Brief</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── SECTION 3: MISSION BRIEF (Review) ─── -->
+      <section class="form-section locked" id="sec3" aria-label="Review and Submit">
+        <div class="section-header">
+          <div class="section-num">STEP 04</div>
+          <h2 class="section-title">Mission Brief</h2>
+          <p class="section-desc">Review your clearance data. Tap any panel to unseal and edit.</p>
+        </div>
+
+        <div class="section-content">
+          <!-- Registration ID preview -->
+          <div class="reg-id-preview" id="regIdPreview">
+            <div class="reg-label">Your Registration ID</div>
+            <div class="reg-value" id="regIdPreviewValue">INX-XXXXXXXX</div>
+          </div>
+
+          <!-- Review panels (built by JS) -->
+          <div id="reviewPanels"></div>
+
+          <!-- Consent -->
+          <div class="consent-row">
+            <input type="checkbox" id="consent"/>
+            <label for="consent">I confirm that the information provided is accurate. I agree to the <a href="https://ecellmet.com" target="_blank">terms & conditions</a> of MET E-Cell InnovateX 2026, and consent to being contacted via the details provided.</label>
+          </div>
+          <div class="field-error-msg" id="e-consent" style="margin-top:6px;">Please accept the terms to continue</div>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-ghost" onclick="goBack(3)">← Back</button>
+            <button type="button" class="btn btn-submit" id="submitBtn" onclick="submitForm()">
+              <span id="submitText">Confirm Entry</span>
+              <span class="sweep-line"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── SUCCESS STATE ─── -->
+      <div class="success-state" id="successState">
+        <div class="success-bloom">
+          <div class="bloom-ring"></div>
+          <div class="bloom-fill"></div>
+          <div class="bloom-check">✦</div>
+        </div>
+        <div class="success-reg-id" id="successRegId"></div>
+        <div class="success-title" id="successTitle"></div>
+        <div class="success-body">
+          Your clearance for <strong>InnovateX 2026</strong> has been confirmed.<br/>
+          Confirmation sent to <strong id="successEmail"></strong>
+        </div>
+        <div class="what-next">
+          <div class="wn-title">What Happens Next</div>
+          <div class="wn-step"><span class="wn-num">1</span><span>Check your email for a confirmation & QR entry pass</span></div>
+          <div class="wn-step"><span class="wn-num">2</span><span>Arrive at MET Bhujbal Knowledge City by <strong style="color:var(--silver)">9:45 AM</strong> on 25 March</span></div>
+          <div class="wn-step"><span class="wn-num">3</span><span>Collect your role card. Your challenge awaits.</span></div>
+          <div class="wn-step"><span class="wn-num">4</span><span>Follow <strong style="color:var(--silver)">@ecell_met</strong> on Instagram for live updates</span></div>
+        </div>
+      </div>
+
+    </form>
+
+    <!-- Footer -->
+    <footer class="form-footer">
+      <span>© 2026 MET E-Cell · InnovateX</span>
+      <div class="footer-links">
+        <a href="https://instagram.com/ecell_met" target="_blank">Instagram</a>
+        <a href="https://ecellmet.com" target="_blank">ecellmet.com</a>
+      </div>
+    </footer>
+
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

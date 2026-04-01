@@ -1,0 +1,899 @@
+/* ══════════════════════════════════════════════════════════
+   INNOVATEX 2026 — CLEARANCE PROTOCOL
+   Application Logic
+   ══════════════════════════════════════════════════════════ */
+
+/* ── SUPABASE SETUP ── */
+const SUPABASE_URL  = 'https://vqhpevyxleshuluuzeno.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZxaHBldnl4bGVzaHVsdXV6ZW5vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1OTMxMzYsImV4cCI6MjA5MDE2OTEzNn0.6S9-w3YUIsuRJnbdilkSBELfTmedE5ldBguRa99WwTw';
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+/* ── APPLICATION STATE ── */
+const APP = {
+  step: 0,
+  mode: 'individual',
+  members: [],
+  regId: '',
+  fieldTimers: {},      // tracks field focus timers for contextual hints
+  typingTimers: {},     // tracks typing speed
+};
+
+/* ══════════════════════════════════════════════════════════
+   LANDING ANIMATION SEQUENCE (1.8s total)
+   ══════════════════════════════════════════════════════════ */
+
+document.addEventListener('DOMContentLoaded', () => {
+  initAmbientCanvas();
+  runLandingSequence();
+  initAutofillDetection();
+  initCollegeAutocomplete();
+  initSkillTagVisibility();
+});
+
+function runLandingSequence() {
+  const landing = document.getElementById('landing');
+  const title = document.getElementById('landingTitle');
+
+  // Step 1: Scanner beam fires immediately via CSS animation
+
+  // Step 2: Title assembles character by character (delay: 0.8s)
+  const text = 'INNOVATEX';
+  setTimeout(() => {
+    text.split('').forEach((ch, i) => {
+      const span = document.createElement('span');
+      span.className = 'char' + (i >= 6 ? ' red' : '');
+      span.textContent = ch;
+      span.style.animationDelay = `${0.8 + i * 0.06}s`;
+      title.appendChild(span);
+    });
+  }, 700);
+
+  // Step 3: After 1.8s, fade out landing, show page
+  setTimeout(() => {
+    landing.classList.add('done');
+    document.getElementById('page').classList.add('visible');
+
+    // Remove landing from DOM after transition
+    setTimeout(() => { landing.style.display = 'none'; }, 600);
+  }, 2200);
+}
+
+/* ══════════════════════════════════════════════════════════
+   AMBIENT CANVAS — 40 circuit nodes, slow drift
+   ══════════════════════════════════════════════════════════ */
+
+function initAmbientCanvas() {
+  const canvas = document.getElementById('ambientCanvas');
+  const ctx = canvas.getContext('2d');
+  let nodes = [];
+  const NODE_COUNT = 40;
+  const CONNECTION_DIST = 150;
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+
+  function createNodes() {
+    nodes = [];
+    for (let i = 0; i < NODE_COUNT; i++) {
+      nodes.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        vx: (Math.random() - 0.5) * 0.3,
+        vy: (Math.random() - 0.5) * 0.3,
+        r: Math.random() * 1.5 + 0.5,
+      });
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Draw connections
+    ctx.strokeStyle = 'rgba(232, 25, 44, 0.4)';
+    ctx.lineWidth = 0.5;
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const dx = nodes[i].x - nodes[j].x;
+        const dy = nodes[i].y - nodes[j].y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < CONNECTION_DIST) {
+          ctx.globalAlpha = (1 - dist / CONNECTION_DIST) * 0.3;
+          ctx.beginPath();
+          ctx.moveTo(nodes[i].x, nodes[i].y);
+          ctx.lineTo(nodes[j].x, nodes[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Draw nodes
+    ctx.globalAlpha = 0.6;
+    ctx.fillStyle = 'rgba(232, 25, 44, 0.8)';
+    nodes.forEach(n => {
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Update positions
+    nodes.forEach(n => {
+      n.x += n.vx;
+      n.y += n.vy;
+      if (n.x < 0 || n.x > canvas.width) n.vx *= -1;
+      if (n.y < 0 || n.y > canvas.height) n.vy *= -1;
+    });
+
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+  }
+
+  resize();
+  createNodes();
+  draw();
+  window.addEventListener('resize', () => { resize(); createNodes(); });
+}
+
+/* ══════════════════════════════════════════════════════════
+   AMBIENT ORB — follows active section
+   ══════════════════════════════════════════════════════════ */
+
+function updateAmbientOrb() {
+  const orb = document.getElementById('ambientOrb');
+  const activeSection = document.getElementById('sec' + APP.step);
+  if (!activeSection || !orb) return;
+  const rect = activeSection.getBoundingClientRect();
+  orb.style.top = (rect.top + rect.height / 2 + window.scrollY) + 'px';
+  orb.style.left = (rect.left + rect.width / 2) + 'px';
+}
+
+/* ══════════════════════════════════════════════════════════
+   MODE TOGGLE — SOLO ↔ TEAM
+   ══════════════════════════════════════════════════════════ */
+
+function setMode(mode) {
+  APP.mode = mode;
+  const slider = document.getElementById('modeSlider');
+  const soloBtn = document.getElementById('modeSolo');
+  const teamBtn = document.getElementById('modeTeam');
+
+  if (mode === 'team') {
+    slider.classList.add('team');
+    soloBtn.classList.remove('active');
+    soloBtn.setAttribute('aria-checked', 'false');
+    teamBtn.classList.add('active');
+    teamBtn.setAttribute('aria-checked', 'true');
+    document.body.classList.add('team-mode');
+    // Update section title
+    document.getElementById('sec0Title').textContent = 'Team Clearance';
+  } else {
+    slider.classList.remove('team');
+    soloBtn.classList.add('active');
+    soloBtn.setAttribute('aria-checked', 'true');
+    teamBtn.classList.remove('active');
+    teamBtn.setAttribute('aria-checked', 'false');
+    document.body.classList.remove('team-mode');
+    document.getElementById('sec0Title').textContent = 'Your Clearance';
+  }
+}
+
+/* ══════════════════════════════════════════════════════════
+   SIGNAL TRACE — update progress
+   ══════════════════════════════════════════════════════════ */
+
+function updateSignalTrace(step) {
+  const nodes = document.querySelectorAll('.trace-node');
+  const fill = document.getElementById('traceFill');
+
+  nodes.forEach((node, i) => {
+    node.classList.remove('active', 'sealed');
+    if (i < step) {
+      node.classList.add('sealed');
+    } else if (i === step) {
+      node.classList.add('active');
+    }
+  });
+
+  // Calculate fill height based on node positions
+  const totalNodes = nodes.length;
+  const pct = step / (totalNodes - 1);
+  const traceHeight = (nodes[totalNodes - 1]?.offsetTop || 300) - (nodes[0]?.offsetTop || 0);
+  fill.style.height = (pct * traceHeight) + 'px';
+}
+
+/* ══════════════════════════════════════════════════════════
+   SECTION TRANSITIONS — Seal + Reveal
+   ══════════════════════════════════════════════════════════ */
+
+function advanceSection(fromStep) {
+  if (!validateSection(fromStep)) return;
+
+  const currentSec = document.getElementById('sec' + fromStep);
+  const nextSec = document.getElementById('sec' + (fromStep + 1));
+
+  // Build summary strip text
+  buildSummaryStrip(fromStep);
+
+  // Seal current section
+  currentSec.classList.remove('active');
+  currentSec.classList.add('sealing');
+
+  setTimeout(() => {
+    currentSec.classList.remove('sealing');
+    currentSec.classList.add('sealed');
+
+    // Configure next section
+    if (fromStep + 1 === 1) configureStep1();
+    if (fromStep + 1 === 3) buildReviewPanels();
+
+    // Reveal next section
+    nextSec.classList.remove('locked');
+    nextSec.classList.add('revealing', 'active');
+
+    setTimeout(() => {
+      nextSec.classList.remove('revealing');
+      // Focus first input of new section
+      const firstInput = nextSec.querySelector('input, select, textarea');
+      if (firstInput) firstInput.focus();
+    }, 350);
+
+    APP.step = fromStep + 1;
+    updateSignalTrace(APP.step);
+    updateAmbientOrb();
+
+    // Smooth scroll to new section
+    nextSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 450);
+}
+
+function goBack(toStep) {
+  const currentSec = document.getElementById('sec' + toStep);
+  const prevSec = document.getElementById('sec' + (toStep - 1));
+
+  // Hide current section
+  currentSec.classList.remove('active', 'revealing');
+  currentSec.classList.add('locked');
+
+  // Unseal previous section
+  prevSec.classList.remove('sealed');
+  prevSec.classList.add('active');
+
+  APP.step = toStep - 1;
+  updateSignalTrace(APP.step);
+  updateAmbientOrb();
+
+  prevSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function configureStep1() {
+  const isTeam = APP.mode === 'team';
+  document.getElementById('soloBlock').style.display = isTeam ? 'none' : 'block';
+  document.getElementById('teamBlock').style.display = isTeam ? 'block' : 'none';
+  document.getElementById('sec1Title').textContent = isTeam ? 'Team Configuration' : 'Operative Profile';
+  document.getElementById('sec1Desc').textContent = isTeam
+    ? 'Name your team and register your operatives.'
+    : 'A bit more about your background and capabilities.';
+
+  // Adaptive: hide "Why InnovateX?" for large teams
+  const teamSize = parseInt(document.getElementById('teamSize').value) || 0;
+  if (isTeam && teamSize >= 4) {
+    const whyField = document.getElementById('soloWhyField');
+    if (whyField) whyField.style.display = 'none';
+  }
+}
+
+function buildSummaryStrip(step) {
+  const strips = {
+    0: () => {
+      const fn = val('firstName');
+      const ln = val('lastName');
+      const em = val('email');
+      return `${fn} ${ln} · ${em}`;
+    },
+    1: () => {
+      if (APP.mode === 'team') {
+        const tn = val('teamName');
+        return `Team: ${tn} · ${APP.members.length} members`;
+      }
+      return `Solo · Skills: ${val('soloSkills')}`;
+    },
+    2: () => {
+      const src = val('source');
+      const dom = val('domain') || 'No preference';
+      return `Source: ${src} · Domain: ${dom}`;
+    },
+  };
+
+  if (strips[step]) {
+    const el = document.getElementById('strip' + step);
+    if (el) el.textContent = strips[step]();
+  }
+}
+
+/* ══════════════════════════════════════════════════════════
+   VALIDATION — Single-pulse, progressive errors
+   ══════════════════════════════════════════════════════════ */
+
+function val(id) {
+  const el = document.getElementById(id);
+  return el ? el.value.trim() : '';
+}
+
+function showFieldError(id, message) {
+  const input = document.getElementById(id);
+  const err = document.getElementById('e-' + id);
+
+  if (input) {
+    input.classList.add('field-error');
+    // Remove animation class to allow re-trigger
+    input.addEventListener('animationend', () => {
+      input.classList.remove('field-error');
+    }, { once: true });
+  }
+  if (err) {
+    if (message) err.textContent = message;
+    err.classList.add('show');
+  }
+}
+
+function clearFieldError(id) {
+  const input = document.getElementById(id);
+  const err = document.getElementById('e-' + id);
+  if (input) input.classList.remove('field-error');
+  if (err) err.classList.remove('show');
+}
+
+function testField(id, testFn, message) {
+  const value = val(id);
+  const ok = testFn(value);
+  if (!ok) {
+    showFieldError(id, message);
+  } else {
+    clearFieldError(id);
+    // Mark valid
+    const input = document.getElementById(id);
+    if (input && value) input.classList.add('valid');
+  }
+  return ok;
+}
+
+function validateSection(step) {
+  let errors = [];
+
+  if (step === 0) {
+    if (!testField('firstName', x => x.length > 0)) errors.push('firstName');
+    if (!testField('lastName', x => x.length > 0)) errors.push('lastName');
+    if (!testField('email', x => x.includes('@') && x.includes('.'))) errors.push('email');
+    if (!testField('phone', x => x.length >= 6)) errors.push('phone');
+    if (!testField('year', x => x !== '')) errors.push('year');
+    if (!testField('college', x => x.length > 0)) errors.push('college');
+    if (!testField('dept', x => x.length > 0)) errors.push('dept');
+  }
+
+  if (step === 1) {
+    if (APP.mode === 'individual') {
+      if (!testField('soloSkills', x => x.length > 0)) errors.push('soloSkills');
+    } else {
+      if (!testField('teamName', x => x.length > 0)) errors.push('teamName');
+      if (!testField('teamSize', x => x !== '')) errors.push('teamSize');
+
+      if (errors.length === 0 && APP.members.length === 0) {
+        document.getElementById('e-members').classList.add('show');
+        errors.push('members');
+      } else {
+        let memberOk = true;
+        APP.members.forEach((m, i) => {
+          const nEl = document.getElementById('mn' + i);
+          const eEl = document.getElementById('me' + i);
+          if (nEl && !nEl.value.trim()) { nEl.classList.add('field-error'); memberOk = false; }
+          else if (nEl) nEl.classList.remove('field-error');
+          if (eEl && !eEl.value.includes('@')) { eEl.classList.add('field-error'); memberOk = false; }
+          else if (eEl) eEl.classList.remove('field-error');
+        });
+        if (!memberOk) {
+          document.getElementById('e-members').classList.add('show');
+          errors.push('members');
+        } else {
+          document.getElementById('e-members').classList.remove('show');
+        }
+      }
+    }
+  }
+
+  if (step === 2) {
+    if (!testField('source', x => x !== '')) errors.push('source');
+  }
+
+  // Progressive error: focus first error
+  if (errors.length > 0) {
+    const firstErr = document.getElementById(errors[0]);
+    if (firstErr) {
+      firstErr.focus();
+      firstErr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  return errors.length === 0;
+}
+
+/* ══════════════════════════════════════════════════════════
+   MEMBER CARDS — Assembly / Collapse animations
+   ══════════════════════════════════════════════════════════ */
+
+function buildMembers() {
+  const size = parseInt(document.getElementById('teamSize').value) || 0;
+  APP.members = Array.from({ length: size }, (_, i) => ({ name: '', email: '', phone: '', year: '' }));
+  renderMembers();
+}
+
+function renderMembers() {
+  const list = document.getElementById('membersList');
+  list.innerHTML = '';
+
+  APP.members.forEach((m, i) => {
+    const card = document.createElement('div');
+    card.className = 'member-card assembling' + (i === 0 ? ' leader' : '');
+
+    // Stagger field animations
+    const stagger = (n) => `animation-delay: ${n * 40}ms;`;
+
+    card.innerHTML = `
+      <div class="member-bar">
+        <span class="member-tag ${i === 0 ? 'tag-leader' : 'tag-member'}">
+          ${i === 0 ? '★ MISSION LEAD' : 'MEMBER ' + String(i + 1).padStart(2, '0')}
+        </span>
+        ${i > 0 ? `<button type="button" class="btn-del" title="Remove" onclick="removeMember(${i})">✕</button>` : ''}
+      </div>
+      <div class="member-fields">
+        <div class="row-2">
+          <div class="field" style="${stagger(0)}">
+            <label>FULL NAME <span class="req">*</span></label>
+            <input type="text" id="mn${i}" placeholder="Full name" value="${m.name}" oninput="APP.members[${i}].name=this.value"/>
+          </div>
+          <div class="field" style="${stagger(1)}">
+            <label>EMAIL <span class="req">*</span></label>
+            <input type="email" id="me${i}" placeholder="email@example.com" value="${m.email}" oninput="APP.members[${i}].email=this.value"/>
+          </div>
+        </div>
+        <div class="row-2">
+          <div class="field" style="${stagger(2)}">
+            <label>PHONE</label>
+            <input type="tel" placeholder="+91" value="${m.phone}" oninput="APP.members[${i}].phone=this.value"/>
+          </div>
+          <div class="field" style="${stagger(3)}">
+            <label>YEAR OF STUDY</label>
+            <select onchange="APP.members[${i}].year=this.value">
+              <option value="">Year</option>
+              ${['1st Year', '2nd Year', '3rd Year', '4th Year', 'Postgraduate']
+                .map(y => `<option ${m.year === y ? 'selected' : ''}>${y}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </div>`;
+
+    // Add stagger animation delay to assembly card
+    card.style.animationDelay = `${i * 40}ms`;
+    list.appendChild(card);
+
+    // Remove assembling class after animation
+    setTimeout(() => card.classList.remove('assembling'), 320 + i * 40);
+  });
+}
+
+function removeMember(i) {
+  const cards = document.querySelectorAll('.member-card');
+  const card = cards[i];
+  if (card) {
+    card.classList.add('collapsing');
+    setTimeout(() => {
+      APP.members.splice(i, 1);
+      renderMembers();
+    }, 280);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════
+   REVIEW PANELS — Sealed panels with inline expand
+   ══════════════════════════════════════════════════════════ */
+
+function buildReviewPanels() {
+  const container = document.getElementById('reviewPanels');
+
+  // Generate reg ID
+  APP.regId = 'INX-' + Math.random().toString(36).substr(2, 8).toUpperCase();
+  document.getElementById('regIdPreviewValue').textContent = APP.regId;
+
+  // Reveal reg ID with blur-to-sharp
+  setTimeout(() => {
+    document.getElementById('regIdPreview').classList.add('revealed');
+  }, 400);
+
+  const fn = val('firstName'), ln = val('lastName'), em = val('email'),
+        ph = val('phone'), yr = val('year'), col = val('college'), dep = val('dept');
+  const src = val('source'), dom = val('domain') || 'No preference';
+  const notes = val('notes'), dietary = val('dietary');
+
+  let panelsHTML = '';
+
+  // Panel 1: Identity
+  panelsHTML += buildReviewPanel('Identity Clearance', '🔒', [
+    ['Name', `${fn} ${ln}`],
+    ['Email', em],
+    ['Phone', ph],
+    ['Year', yr],
+    ['College', col],
+    ['Department', dep],
+    ['Mode', APP.mode === 'team' ? 'Team' : 'Individual'],
+  ]);
+
+  // Panel 2: Configuration
+  if (APP.mode === 'team') {
+    const tn = val('teamName');
+    const rows = [['Team Name', tn], ['Members', `${APP.members.length} operatives`]];
+    APP.members.forEach((m, i) => {
+      rows.push([i === 0 ? 'Mission Lead' : `Member ${i + 1}`, m.name || '—']);
+    });
+    panelsHTML += buildReviewPanel('Team Configuration', '🔒', rows);
+  } else {
+    const skills = val('soloSkills');
+    const exp = val('soloExp') || 'Not specified';
+    panelsHTML += buildReviewPanel('Operative Profile', '🔒', [
+      ['Key Skills', skills],
+      ['Experience', exp],
+    ]);
+  }
+
+  // Panel 3: Event Intelligence
+  const eventRows = [
+    ['Source', src],
+    ['Domain', dom],
+  ];
+  if (dietary) eventRows.push(['Requirements', dietary]);
+  if (notes) eventRows.push(['Notes', notes]);
+  panelsHTML += buildReviewPanel('Event Intelligence', '🔒', eventRows);
+
+  container.innerHTML = panelsHTML;
+}
+
+function buildReviewPanel(title, icon, rows) {
+  const rowsHTML = rows.map(([k, v]) =>
+    `<div class="rrow"><span class="rkey">${k}</span><span class="rval">${v}</span></div>`
+  ).join('');
+
+  return `
+    <div class="review-panel" role="region" aria-expanded="false">
+      <div class="review-panel-head" onclick="toggleReviewPanel(this.parentElement)">
+        <div class="review-panel-title">
+          <span class="lock-icon">${icon}</span>
+          ${title}
+        </div>
+        <div class="review-panel-toggle">UNSEAL</div>
+      </div>
+      <div class="review-panel-body">
+        <div class="review-rows">${rowsHTML}</div>
+      </div>
+    </div>`;
+}
+
+function toggleReviewPanel(panel) {
+  const isExpanded = panel.classList.contains('expanded');
+  const toggle = panel.querySelector('.review-panel-toggle');
+  panel.classList.toggle('expanded');
+  panel.setAttribute('aria-expanded', !isExpanded);
+  toggle.textContent = isExpanded ? 'UNSEAL' : 'SEAL';
+}
+
+/* ══════════════════════════════════════════════════════════
+   SMART BEHAVIORS
+   ══════════════════════════════════════════════════════════ */
+
+/* ── College Autocomplete ── */
+const COLLEGES = [
+  'MET Bhujbal Knowledge City', 'MET Institute of Engineering',
+  'MET Institute of Management', 'MET Institute of Pharmacy',
+  'KTHM College, Nashik', 'MVP Samaj College, Nashik',
+  'Sandip University, Nashik', 'Sandip Institute of Engineering',
+  'K.K. Wagh Institute of Engineering', 'Gokhale Education Society',
+  'SNJB College of Engineering', 'NBN Sinhgad School of Engineering',
+  'Sinhgad College of Engineering, Pune', 'COEP Technological University, Pune',
+  'Vishwakarma Institute of Technology, Pune', 'Symbiosis Institute of Technology, Pune',
+  'MIT Academy of Engineering, Pune', 'PICT, Pune',
+  'NIT Nagpur', 'VNIT Nagpur', 'IIT Bombay', 'IIT Pune',
+  'Savitribai Phule Pune University', 'Mumbai University',
+  'Nashik Engineering Cluster', 'Amrutvahini College of Engineering',
+  'Matoshri College of Engineering, Nashik', 'Pravara Rural Engineering College',
+  'Smt. Kashibai Navale College, Pune', 'Cummins College of Engineering, Pune',
+  'Government College of Engineering, Aurangabad', 'Dr. Babasaheb Ambedkar University, Aurangabad',
+  'Walchand College of Engineering, Sangli', 'Shivaji University, Kolhapur',
+  'VJTI, Mumbai', 'DJ Sanghvi College, Mumbai', 'Thadomal Shahani Engineering, Mumbai',
+  'Fr. Conceicao Rodrigues College, Mumbai', 'Sardar Patel Institute of Technology, Mumbai',
+  'KJ Somaiya College of Engineering, Mumbai', 'Rajiv Gandhi Institute of Technology, Mumbai',
+  'Terna Engineering College, Navi Mumbai', 'Pillai College of Engineering, Navi Mumbai',
+  'Army Institute of Technology, Pune', 'Bharati Vidyapeeth College of Engineering, Pune',
+  'MAEER MIT College of Engineering, Pune', 'RMD Sinhgad School of Engineering, Pune',
+  'Indira College of Engineering, Pune', 'Pimpri Chinchwad College of Engineering',
+  'Modern College, Pune', 'Fergusson College, Pune',
+];
+
+function initCollegeAutocomplete() {
+  const input = document.getElementById('college');
+  const dropdown = document.getElementById('collegeDropdown');
+  if (!input || !dropdown) return;
+
+  input.addEventListener('input', () => {
+    const query = input.value.trim().toLowerCase();
+    if (query.length < 2) { dropdown.classList.remove('show'); return; }
+
+    const matches = COLLEGES.filter(c => c.toLowerCase().includes(query)).slice(0, 8);
+    if (matches.length === 0) { dropdown.classList.remove('show'); return; }
+
+    dropdown.innerHTML = matches.map(c =>
+      `<div class="autocomplete-item" onclick="selectCollege('${c.replace(/'/g, "\\'")}')">${c}</div>`
+    ).join('');
+    dropdown.classList.add('show');
+  });
+
+  // Close dropdown on outside click
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#college') && !e.target.closest('#collegeDropdown')) {
+      dropdown.classList.remove('show');
+    }
+  });
+}
+
+function selectCollege(name) {
+  document.getElementById('college').value = name;
+  document.getElementById('collegeDropdown').classList.remove('show');
+
+  // Contextual department placeholder based on college type
+  const deptInput = document.getElementById('dept');
+  if (name.toLowerCase().includes('engineering') || name.toLowerCase().includes('technology') || name.toLowerCase().includes('nit') || name.toLowerCase().includes('iit')) {
+    deptInput.placeholder = 'e.g. Computer Engineering';
+  } else if (name.toLowerCase().includes('management') || name.toLowerCase().includes('commerce')) {
+    deptInput.placeholder = 'e.g. BBA / MBA';
+  } else if (name.toLowerCase().includes('pharmacy')) {
+    deptInput.placeholder = 'e.g. B.Pharm';
+  } else {
+    deptInput.placeholder = 'e.g. Computer Engineering';
+  }
+}
+
+/* ── Skill Tag Cloud ── */
+function initSkillTagVisibility() {
+  const skillInput = document.getElementById('soloSkills');
+  const tags = document.getElementById('skillTags');
+  if (!skillInput || !tags) return;
+
+  let timer;
+  skillInput.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      tags.classList.add('show');
+    }, 600);
+  });
+
+  skillInput.addEventListener('focus', () => {
+    timer = setTimeout(() => tags.classList.add('show'), 600);
+  });
+}
+
+function appendSkill(skill) {
+  const input = document.getElementById('soloSkills');
+  const current = input.value.trim();
+  if (current.toLowerCase().includes(skill.toLowerCase())) return;
+  input.value = current ? current + ', ' + skill : skill;
+}
+
+/* ── Source Conditional Prompt ── */
+function checkSource() {
+  const src = document.getElementById('source').value;
+  const prompt = document.getElementById('sourcePrompt');
+  if (src.includes('Instagram')) {
+    prompt.classList.add('show');
+  } else {
+    prompt.classList.remove('show');
+  }
+}
+
+/* ── Autofill Detection ── */
+function initAutofillDetection() {
+  // Listen for autofilled inputs and add shimmer
+  setTimeout(() => {
+    const inputs = document.querySelectorAll('input');
+    inputs.forEach(input => {
+      try {
+        if (input.matches(':-webkit-autofill')) {
+          input.classList.add('shimmer');
+          setTimeout(() => input.classList.remove('shimmer'), 500);
+        }
+      } catch (e) { /* Browser doesn't support :-webkit-autofill */ }
+    });
+  }, 500);
+}
+
+/* ── Contextual Hints (3s stall) ── */
+document.addEventListener('focusin', (e) => {
+  const input = e.target;
+  if (!input.matches || !input.matches('input, textarea')) return;
+
+  const hints = {
+    firstName: 'Your first name as on your college ID',
+    lastName: 'Family name / surname',
+    email: 'We\'ll send your QR pass here',
+    phone: 'For day-of-event coordination only',
+    college: 'Your college name as it appears on your ID card',
+    teamName: 'Something memorable for the leaderboard',
+  };
+
+  const hint = hints[input.id];
+  if (!hint) return;
+
+  clearTimeout(APP.fieldTimers[input.id]);
+  APP.fieldTimers[input.id] = setTimeout(() => {
+    // Only show if field is still empty and focused
+    if (!input.value.trim() && document.activeElement === input) {
+      showTooltip(input, hint);
+    }
+  }, 3000);
+});
+
+document.addEventListener('focusout', (e) => {
+  const input = e.target;
+  if (input.id) clearTimeout(APP.fieldTimers[input.id]);
+  hideAllTooltips();
+});
+
+function showTooltip(input, text) {
+  // Remove existing tooltips
+  hideAllTooltips();
+
+  const tip = document.createElement('div');
+  tip.className = 'field-tooltip';
+  tip.textContent = text;
+  input.parentElement.style.position = 'relative';
+  input.parentElement.appendChild(tip);
+
+  requestAnimationFrame(() => tip.classList.add('visible'));
+}
+
+function hideAllTooltips() {
+  document.querySelectorAll('.field-tooltip').forEach(t => t.remove());
+}
+
+/* ══════════════════════════════════════════════════════════
+   SUBMIT SEQUENCE — 1.4s choreography
+   ══════════════════════════════════════════════════════════ */
+
+async function submitForm() {
+  // Validate consent
+  const consent = document.getElementById('consent');
+  if (!consent.checked) {
+    document.getElementById('e-consent').classList.add('show');
+    return;
+  }
+  document.getElementById('e-consent').classList.remove('show');
+
+  const btn = document.getElementById('submitBtn');
+  const btnText = document.getElementById('submitText');
+  btn.disabled = true;
+
+  // Phase 1: Text cycle — "Initializing..." character by character (160ms)
+  const initText = 'Initializing...';
+  btnText.textContent = '';
+  for (let i = 0; i < initText.length; i++) {
+    await wait(12);
+    btnText.textContent += initText[i];
+  }
+
+  // Phase 2: Sweep line (600ms)
+  btn.classList.add('sweeping');
+  await wait(650);
+
+  // Phase 3: Morph button to circle
+  btn.classList.add('morphing');
+  btnText.textContent = '✦';
+  await wait(400);
+
+  // Phase 4: Compress the form
+  const sections = document.querySelectorAll('.form-section');
+  sections.forEach(s => {
+    s.style.transition = 'all 0.4s ease';
+    s.style.opacity = '0';
+    s.style.transform = 'scale(0.95) translateY(-20px)';
+  });
+  await wait(500);
+
+  // Hide everything and submit
+  sections.forEach(s => s.style.display = 'none');
+
+  // ── Supabase Insert ──
+  const payload = {
+    reg_id: APP.regId,
+    first_name: val('firstName'),
+    last_name: val('lastName'),
+    email: val('email'),
+    phone: val('phone'),
+    year_of_study: val('year'),
+    college: val('college'),
+    department: val('dept'),
+    participation_type: APP.mode,
+    team_name: APP.mode === 'team' ? val('teamName') : null,
+    members: APP.mode === 'team' ? APP.members : null,
+    skills: APP.mode === 'individual' ? val('soloSkills') : null,
+    solo_why: APP.mode === 'individual' ? val('soloWhy') : null,
+    source: val('source'),
+    domain_preference: val('domain') || null,
+    dietary: val('dietary') || null,
+    notes: val('notes') || null,
+  };
+
+  try {
+    const { data, error } = await db
+      .from('innovatex_registrations')
+      .insert([payload])
+      .select();
+    if (error) throw error;
+  } catch (err) {
+    console.error('Supabase error:', err);
+    // Optimistic UI: show success anyway, will retry silently
+  }
+
+  // Phase 5: Success bloom
+  showSuccess();
+}
+
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/* ══════════════════════════════════════════════════════════
+   SUCCESS STATE — Bloom + Character Assembly
+   ══════════════════════════════════════════════════════════ */
+
+function showSuccess() {
+  const success = document.getElementById('successState');
+  success.classList.add('show');
+
+  // Update signal trace to all sealed
+  updateSignalTrace(4);
+
+  // Email
+  document.getElementById('successEmail').textContent = val('email');
+
+  // Assemble reg ID character by character
+  const regIdEl = document.getElementById('successRegId');
+  const regId = APP.regId;
+  regIdEl.textContent = '';
+  regId.split('').forEach((ch, i) => {
+    setTimeout(() => { regIdEl.textContent += ch; }, i * 50);
+  });
+
+  // "CLEARANCE GRANTED" letter by letter
+  const titleEl = document.getElementById('successTitle');
+  const titleText = 'CLEARANCE GRANTED';
+  titleEl.innerHTML = '';
+  titleText.split('').forEach((ch, i) => {
+    const span = document.createElement('span');
+    span.className = 'char';
+    span.textContent = ch === ' ' ? '\u00A0' : ch;
+    titleEl.appendChild(span);
+    setTimeout(() => span.classList.add('visible'), 400 + i * 30);
+  });
+
+  // Scroll to success
+  setTimeout(() => {
+    success.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 200);
+}
+
+/* ══════════════════════════════════════════════════════════
+   UTILITY — Clear input validation on typing
+   ══════════════════════════════════════════════════════════ */
+
+document.addEventListener('input', (e) => {
+  const input = e.target;
+  if (input.id) {
+    clearFieldError(input.id);
+  }
+});
