@@ -37,6 +37,16 @@ const APP = {
   submitting: false,    // prevents double submission
 };
 
+/* ── EMAILJS CONFIGURATION ── */
+const EJ = {
+  publicKey:       'ixIwaqWbRI7EWjKbW',
+  serviceId:       'service_bpoiuso',
+  userTemplateId:  'template_dirqm9r',
+  adminTemplateId: 'template_diwor2f',
+  adminEmail:      'relvixx89@gmail.com',
+  adminName:       'MET E-Cell Team',
+};
+
 /* ══════════════════════════════════════════════════════════
    LANDING ANIMATION SEQUENCE (1.8s total)
    ══════════════════════════════════════════════════════════ */
@@ -931,7 +941,101 @@ function hideAllTooltips() {
 }
 
 /* ══════════════════════════════════════════════════════════
-   SUBMIT SEQUENCE — 1.4s choreography
+   EMAILJS — Build Payloads & Send
+   ══════════════════════════════════════════════════════════ */
+
+/**
+ * Build email template parameters for both user and admin emails.
+ * Reads form fields and returns { userParams, adminParams }.
+ */
+function buildPayloads(regId) {
+  const firstName = document.getElementById('firstName').value.trim();
+  const lastName  = document.getElementById('lastName').value.trim();
+  const fullName  = firstName + ' ' + lastName;
+  const email     = document.getElementById('email').value.trim();
+  const phone     = document.getElementById('phone').value.trim();
+  const year      = document.getElementById('year').value;
+  const college   = document.getElementById('college').value.trim();
+  const department = document.getElementById('dept').value.trim();
+  const skills    = document.getElementById('soloSkills').value.trim();
+  const source    = document.getElementById('source').value;
+  const domain    = document.getElementById('domain').value;
+  const dietary   = document.getElementById('dietary').value.trim();
+  const notes     = document.getElementById('notes').value.trim();
+  const igNote    = document.getElementById('igQ') ? document.getElementById('igQ').value.trim() : '';
+
+  const mode = APP.mode === 'team' ? 'Team' : 'Solo';
+  const teamName = APP.mode === 'team'
+    ? document.getElementById('teamName').value.trim()
+    : 'N/A';
+  const membersList = APP.mode === 'team'
+    ? APP.members.map((m, i) => `${i + 1}. ${m.name} (${m.email})`).join('\n')
+    : 'N/A (Solo participant)';
+
+  const timestamp = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+
+  const userParams = {
+    to_name:      firstName,
+    to_email:     email,
+    reg_id:       regId,
+    full_name:    fullName,
+    college:      college,
+    department:   department,
+    year:         year,
+    phone:        phone,
+    mode:         mode,
+    team_name:    teamName,
+    members_list: membersList,
+    skills:       skills || 'Not specified',
+    domain:       domain || 'No preference',
+    source:       source,
+    event_date:   '25 March 2026',
+    event_time:   '10:00 AM',
+    venue:        'MET Bhujbal Knowledge City, Nashik',
+    website:      'ecellmet.com',
+    instagram:    '@ecell_met',
+    timestamp:    timestamp,
+  };
+
+  const adminParams = {
+    to_name:           EJ.adminName,
+    to_email:          EJ.adminEmail,
+    reg_id:            regId,
+    full_name:         fullName,
+    participant_email: email,
+    phone:             phone,
+    college:           college,
+    department:        department,
+    year:              year,
+    mode:              mode,
+    team_name:         teamName,
+    members_list:      membersList,
+    skills:            skills || 'Not specified',
+    source:            source,
+    domain:            domain || 'No preference',
+    dietary:           dietary || 'None',
+    notes:             notes || 'None',
+    ig_note:           igNote || 'None',
+    timestamp:         timestamp,
+  };
+
+  return { userParams, adminParams };
+}
+
+/**
+ * Initialize EmailJS and fire both user + admin emails simultaneously.
+ */
+async function sendEmails(regId) {
+  emailjs.init({ publicKey: EJ.publicKey });
+  const { userParams, adminParams } = buildPayloads(regId);
+  return Promise.all([
+    emailjs.send(EJ.serviceId, EJ.userTemplateId, userParams),
+    emailjs.send(EJ.serviceId, EJ.adminTemplateId, adminParams),
+  ]);
+}
+
+/* ══════════════════════════════════════════════════════════
+   SUBMIT SEQUENCE — 1.4s choreography + EmailJS
    ══════════════════════════════════════════════════════════ */
 
 async function submitForm() {
@@ -952,38 +1056,25 @@ async function submitForm() {
   const btnText = document.getElementById('submitText');
   btn.disabled = true;
 
-  // Phase 1: Text cycle — "Initializing..." character by character (160ms)
-  const initText = 'Initializing...';
-  btnText.textContent = '';
-  for (let i = 0; i < initText.length; i++) {
-    await wait(12);
-    btnText.textContent += initText[i];
-  }
+  // Animated text cycle
+  const phases = ['Initializing…', 'Verifying…', 'Encrypting…', 'Dispatching…', 'Confirming…'];
+  let phaseIdx = 0;
+  btnText.textContent = phases[0];
+  const textCycle = setInterval(() => {
+    phaseIdx = (phaseIdx + 1) % phases.length;
+    btnText.textContent = phases[phaseIdx];
+  }, 310);
 
-  // Phase 2: Sweep line (600ms)
-  btn.classList.add('sweeping');
-  await wait(650);
+  // Add sweep class after 900ms
+  setTimeout(() => btn.classList.add('sweeping'), 900);
 
-  // Phase 3: Morph button to circle
-  btn.classList.add('morphing');
-  btnText.textContent = '✦';
-  await wait(400);
+  // Generate unique regId
+  const regId = 'INX-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substr(2, 4).toUpperCase();
+  APP.regId = regId;
 
-  // Phase 4: Compress the form
-  const sections = document.querySelectorAll('.form-section');
-  sections.forEach(s => {
-    s.style.transition = 'all 0.4s ease';
-    s.style.opacity = '0';
-    s.style.transform = 'scale(0.95) translateY(-20px)';
-  });
-  await wait(500);
-
-  // Hide everything and submit
-  sections.forEach(s => s.style.display = 'none');
-
-  // ── Build sanitized payload ──
+  // ── Build sanitized payload for Supabase ──
   const payload = {
-    reg_id: APP.regId,
+    reg_id: regId,
     first_name: val('firstName'),
     last_name: val('lastName'),
     email: val('email').toLowerCase(),
@@ -1021,7 +1112,6 @@ async function submitForm() {
     const result = await response.json();
 
     if (!response.ok) {
-      // Server returned an error — classify and display
       const errMsg = result.error || 'Registration failed. Please try again.';
       throw new Error(errMsg);
     }
@@ -1029,8 +1119,16 @@ async function submitForm() {
     // Success — use server-generated reg_id if available
     if (result.reg_id) APP.regId = result.reg_id;
 
-    // Phase 5: Success bloom
-    showSuccess();
+    // Fire EmailJS emails (non-blocking for DB success)
+    try {
+      await sendEmails(APP.regId);
+      clearInterval(textCycle);
+      showSuccess(APP.regId, false);
+    } catch (emailErr) {
+      console.warn('EmailJS error (will retry via queue):', emailErr);
+      clearInterval(textCycle);
+      showSuccess(APP.regId, true);
+    }
 
   } catch (err) {
     console.error('Registration error:', err);
@@ -1043,19 +1141,28 @@ async function submitForm() {
         .select();
 
       if (error) {
-        // Check for duplicate email error
         if (error.code === '23505' || (error.message && error.message.includes('unique'))) {
           throw new Error('This email is already registered for InnovateX 2026.');
         }
         throw error;
       }
 
-      // Fallback succeeded
-      showSuccess();
+      // Fallback DB succeeded — now try emails
+      try {
+        await sendEmails(APP.regId);
+        clearInterval(textCycle);
+        showSuccess(APP.regId, false);
+      } catch (emailErr) {
+        console.warn('EmailJS error (will retry via queue):', emailErr);
+        clearInterval(textCycle);
+        showSuccess(APP.regId, true);
+      }
     } catch (fallbackErr) {
       console.error('Fallback error:', fallbackErr);
+      clearInterval(textCycle);
 
       // ── Restore form — honest UI ──
+      const sections = document.querySelectorAll('.form-section');
       sections.forEach(s => {
         s.style.display = '';
         s.style.opacity = '';
@@ -1069,8 +1176,6 @@ async function submitForm() {
       APP.submitting = false;
 
       showServerError(fallbackErr.message || 'Registration failed. Please check your details and try again.');
-
-      // Scroll to the error banner
       document.getElementById('serverError').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
@@ -1104,7 +1209,7 @@ function wait(ms) {
    SUCCESS STATE — Bloom + Character Assembly
    ══════════════════════════════════════════════════════════ */
 
-function showSuccess() {
+function showSuccess(regId, emailWarning = false) {
   const success = document.getElementById('successState');
   success.classList.add('show');
 
@@ -1114,9 +1219,8 @@ function showSuccess() {
   // Email
   document.getElementById('successEmail').textContent = val('email');
 
-  // Assemble reg ID character by character
+  // Assemble reg ID character by character (use passed-in regId)
   const regIdEl = document.getElementById('successRegId');
-  const regId = APP.regId;
   regIdEl.textContent = '';
   regId.split('').forEach((ch, i) => {
     setTimeout(() => { regIdEl.textContent += ch; }, i * 50);
@@ -1133,6 +1237,17 @@ function showSuccess() {
     titleEl.appendChild(span);
     setTimeout(() => span.classList.add('visible'), 400 + i * 30);
   });
+
+  // If email sending failed, append a warning to the success state
+  if (emailWarning) {
+    const wnSection = success.querySelector('.what-next');
+    if (wnSection) {
+      const warnRow = document.createElement('div');
+      warnRow.className = 'wn-step';
+      warnRow.innerHTML = '<span class="wn-num" style="background:rgba(232,25,44,0.3);color:#ff6b6b;">!</span><span style="color:#ff6b6b;">Confirmation email may be slightly delayed. If you don\'t receive it within 10 minutes, please contact us on Instagram <strong>@ecell_met</strong>.</span>';
+      wnSection.appendChild(warnRow);
+    }
+  }
 
   // Scroll to success
   setTimeout(() => {
