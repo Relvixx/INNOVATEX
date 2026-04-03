@@ -8,6 +8,24 @@ const SUPABASE_URL  = 'https://vqhpevyxleshuluuzeno.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZxaHBldnl4bGVzaHVsdXV6ZW5vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1OTMxMzYsImV4cCI6MjA5MDE2OTEzNn0.6S9-w3YUIsuRJnbdilkSBELfTmedE5ldBguRa99WwTw';
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
 
+/* ── VALIDATION CONSTANTS ── */
+const VALIDATION = {
+  // Letters (including accented), spaces, hyphens, apostrophes. 2-50 chars.
+  NAME_REGEX: /^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF\s\-']{2,50}$/,
+  // Standard email: local@domain.tld (TLD min 2 chars)
+  EMAIL_REGEX: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
+  // 10-15 digits (after stripping spaces/hyphens/plus)
+  PHONE_REGEX: /^[0-9]{10,15}$/,
+  // Alphanumeric, spaces, hyphens, underscores, &, . 2-100 chars.
+  TEAM_NAME_REGEX: /^[A-Za-z0-9\s\-_&.]{2,100}$/,
+  // Max length for textareas
+  MAX_TEXTAREA: 500,
+  // Allowed year values (prevents tampered select)
+  VALID_YEARS: ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Postgraduate'],
+  // Allowed participation types
+  VALID_MODES: ['individual', 'team'],
+};
+
 /* ── APPLICATION STATE ── */
 const APP = {
   step: 0,
@@ -16,6 +34,7 @@ const APP = {
   regId: '',
   fieldTimers: {},      // tracks field focus timers for contextual hints
   typingTimers: {},     // tracks typing speed
+  submitting: false,    // prevents double submission
 };
 
 /* ══════════════════════════════════════════════════════════
@@ -28,6 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initAutofillDetection();
   initCollegeAutocomplete();
   initSkillTagVisibility();
+  initBlurValidation();
 });
 
 function runLandingSequence() {
@@ -312,12 +332,30 @@ function buildSummaryStrip(step) {
 }
 
 /* ══════════════════════════════════════════════════════════
-   VALIDATION — Single-pulse, progressive errors
+   VALIDATION — Production-grade, multi-layer
    ══════════════════════════════════════════════════════════ */
 
 function val(id) {
   const el = document.getElementById(id);
   return el ? el.value.trim() : '';
+}
+
+/**
+ * Sanitize a string to prevent XSS when injected into innerHTML.
+ * Escapes HTML entities by creating a text node.
+ */
+function sanitizeHTML(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.appendChild(document.createTextNode(str));
+  return div.innerHTML;
+}
+
+/**
+ * Normalize a phone number by stripping everything except digits.
+ */
+function normalizePhone(raw) {
+  return raw.replace(/[^\d]/g, '');
 }
 
 function showFieldError(id, message) {
@@ -326,6 +364,7 @@ function showFieldError(id, message) {
 
   if (input) {
     input.classList.add('field-error');
+    input.classList.remove('field-valid');
     // Remove animation class to allow re-trigger
     input.addEventListener('animationend', () => {
       input.classList.remove('field-error');
@@ -344,6 +383,17 @@ function clearFieldError(id) {
   if (err) err.classList.remove('show');
 }
 
+/**
+ * Mark a field as visually valid (subtle left-border indicator).
+ */
+function markFieldValid(id) {
+  const input = document.getElementById(id);
+  if (input && val(id)) {
+    input.classList.add('field-valid');
+    input.classList.add('valid');
+  }
+}
+
 function testField(id, testFn, message) {
   const value = val(id);
   const ok = testFn(value);
@@ -351,45 +401,163 @@ function testField(id, testFn, message) {
     showFieldError(id, message);
   } else {
     clearFieldError(id);
-    // Mark valid
-    const input = document.getElementById(id);
-    if (input && value) input.classList.add('valid');
+    markFieldValid(id);
   }
   return ok;
 }
 
+/**
+ * Real-time blur validation — validates fields when the user tabs away.
+ * Provides instant feedback without waiting for the "advance" button.
+ */
+function initBlurValidation() {
+  const blurRules = {
+    firstName: {
+      test: v => v.length === 0 || VALIDATION.NAME_REGEX.test(v),
+      msg: 'Letters only, 2-50 characters'
+    },
+    lastName: {
+      test: v => v.length === 0 || (v.length >= 1 && /^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF\s\-']+$/.test(v)),
+      msg: 'Letters only, at least 1 character'
+    },
+    email: {
+      test: v => v.length === 0 || VALIDATION.EMAIL_REGEX.test(v),
+      msg: 'Enter a valid email (e.g., you@college.edu)'
+    },
+    phone: {
+      test: v => v.length === 0 || VALIDATION.PHONE_REGEX.test(normalizePhone(v)),
+      msg: 'Enter a valid 10-15 digit phone number'
+    },
+    college: {
+      test: v => v.length === 0 || v.length >= 3,
+      msg: 'College name must be at least 3 characters'
+    },
+    dept: {
+      test: v => v.length === 0 || v.length >= 2,
+      msg: 'Department must be at least 2 characters'
+    },
+    teamName: {
+      test: v => v.length === 0 || VALIDATION.TEAM_NAME_REGEX.test(v),
+      msg: 'Letters, numbers, spaces, hyphens (2-100 chars)'
+    },
+  };
+
+  Object.entries(blurRules).forEach(([id, rule]) => {
+    const input = document.getElementById(id);
+    if (!input) return;
+
+    input.addEventListener('blur', () => {
+      const value = input.value.trim();
+      if (value.length === 0) {
+        // Don't show error on blur for empty optional-at-this-point fields
+        clearFieldError(id);
+        return;
+      }
+      if (!rule.test(value)) {
+        showFieldError(id, rule.msg);
+      } else {
+        clearFieldError(id);
+        markFieldValid(id);
+      }
+    });
+  });
+}
+
+/**
+ * Validate a section with strict, regex-based rules.
+ * Returns true if all fields pass.
+ */
 function validateSection(step) {
   let errors = [];
 
   if (step === 0) {
-    if (!testField('firstName', x => x.length > 0)) errors.push('firstName');
-    if (!testField('lastName', x => x.length > 0)) errors.push('lastName');
-    if (!testField('email', x => x.includes('@') && x.includes('.'))) errors.push('email');
-    if (!testField('phone', x => x.length >= 6)) errors.push('phone');
-    if (!testField('year', x => x !== '')) errors.push('year');
-    if (!testField('college', x => x.length > 0)) errors.push('college');
-    if (!testField('dept', x => x.length > 0)) errors.push('dept');
+    // First name: required, letters/spaces/hyphens, 2-50 chars
+    if (!testField('firstName',
+      x => x.length >= 2 && VALIDATION.NAME_REGEX.test(x),
+      x => val('firstName').length === 0 ? 'First name is required' : 'Letters only, 2-50 characters'
+    )) errors.push('firstName');
+
+    // Last name: required, at least 1 char, letters only
+    if (!testField('lastName',
+      x => x.length >= 1 && /^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF\s\-']+$/.test(x),
+      val('lastName').length === 0 ? 'Last name is required' : 'Letters only'
+    )) errors.push('lastName');
+
+    // Email: required, valid format
+    if (!testField('email',
+      x => VALIDATION.EMAIL_REGEX.test(x),
+      val('email').length === 0 ? 'Email is required' : 'Enter a valid email address (e.g., you@college.edu)'
+    )) errors.push('email');
+
+    // Phone: required, 10-15 digits after normalization
+    if (!testField('phone',
+      x => VALIDATION.PHONE_REGEX.test(normalizePhone(x)),
+      val('phone').length === 0 ? 'Phone number is required' : 'Enter a valid 10-15 digit phone number'
+    )) errors.push('phone');
+
+    // Year: required, must be a valid option
+    if (!testField('year',
+      x => VALIDATION.VALID_YEARS.includes(x),
+      'Please select your year of study'
+    )) errors.push('year');
+
+    // College: required, min 3 chars
+    if (!testField('college',
+      x => x.length >= 3,
+      val('college').length === 0 ? 'College name is required' : 'At least 3 characters required'
+    )) errors.push('college');
+
+    // Department: required, min 2 chars
+    if (!testField('dept',
+      x => x.length >= 2,
+      val('dept').length === 0 ? 'Department is required' : 'At least 2 characters required'
+    )) errors.push('dept');
   }
 
   if (step === 1) {
     if (APP.mode === 'individual') {
-      if (!testField('soloSkills', x => x.length > 0)) errors.push('soloSkills');
+      if (!testField('soloSkills',
+        x => x.length > 0,
+        'Please enter at least one skill'
+      )) errors.push('soloSkills');
     } else {
-      if (!testField('teamName', x => x.length > 0)) errors.push('teamName');
-      if (!testField('teamSize', x => x !== '')) errors.push('teamSize');
+      // Team name: required, valid characters
+      if (!testField('teamName',
+        x => x.length >= 2 && VALIDATION.TEAM_NAME_REGEX.test(x),
+        val('teamName').length === 0 ? 'Team name is required' : 'Letters, numbers, spaces, hyphens (2-100 chars)'
+      )) errors.push('teamName');
 
+      // Team size: required
+      if (!testField('teamSize',
+        x => x !== '' && parseInt(x) >= 2 && parseInt(x) <= 5,
+        'Please select a valid team size'
+      )) errors.push('teamSize');
+
+      // Team members
       if (errors.length === 0 && APP.members.length === 0) {
         document.getElementById('e-members').classList.add('show');
         errors.push('members');
-      } else {
+      } else if (APP.members.length > 0) {
         let memberOk = true;
         APP.members.forEach((m, i) => {
           const nEl = document.getElementById('mn' + i);
           const eEl = document.getElementById('me' + i);
-          if (nEl && !nEl.value.trim()) { nEl.classList.add('field-error'); memberOk = false; }
-          else if (nEl) nEl.classList.remove('field-error');
-          if (eEl && !eEl.value.includes('@')) { eEl.classList.add('field-error'); memberOk = false; }
-          else if (eEl) eEl.classList.remove('field-error');
+
+          // Member name: required, non-empty
+          if (nEl && !nEl.value.trim()) {
+            nEl.classList.add('field-error');
+            memberOk = false;
+          } else if (nEl) {
+            nEl.classList.remove('field-error');
+          }
+
+          // Member email: required, valid format
+          if (eEl && !VALIDATION.EMAIL_REGEX.test(eEl.value.trim())) {
+            eEl.classList.add('field-error');
+            memberOk = false;
+          } else if (eEl) {
+            eEl.classList.remove('field-error');
+          }
         });
         if (!memberOk) {
           document.getElementById('e-members').classList.add('show');
@@ -402,7 +570,7 @@ function validateSection(step) {
   }
 
   if (step === 2) {
-    if (!testField('source', x => x !== '')) errors.push('source');
+    if (!testField('source', x => x !== '', 'Please select how you heard about InnovateX')) errors.push('source');
   }
 
   // Progressive error: focus first error
@@ -557,8 +725,9 @@ function buildReviewPanels() {
 }
 
 function buildReviewPanel(title, icon, rows) {
+  // Sanitize all user-provided values to prevent XSS
   const rowsHTML = rows.map(([k, v]) =>
-    `<div class="rrow"><span class="rkey">${k}</span><span class="rval">${v}</span></div>`
+    `<div class="rrow"><span class="rkey">${sanitizeHTML(k)}</span><span class="rval">${sanitizeHTML(v)}</span></div>`
   ).join('');
 
   return `
@@ -566,7 +735,7 @@ function buildReviewPanel(title, icon, rows) {
       <div class="review-panel-head" onclick="toggleReviewPanel(this.parentElement)">
         <div class="review-panel-title">
           <span class="lock-icon">${icon}</span>
-          ${title}
+          ${sanitizeHTML(title)}
         </div>
         <div class="review-panel-toggle">UNSEAL</div>
       </div>
@@ -766,6 +935,9 @@ function hideAllTooltips() {
    ══════════════════════════════════════════════════════════ */
 
 async function submitForm() {
+  // Prevent double submission
+  if (APP.submitting) return;
+
   // Validate consent
   const consent = document.getElementById('consent');
   if (!consent.checked) {
@@ -773,7 +945,9 @@ async function submitForm() {
     return;
   }
   document.getElementById('e-consent').classList.remove('show');
+  hideServerError();
 
+  APP.submitting = true;
   const btn = document.getElementById('submitBtn');
   const btnText = document.getElementById('submitText');
   btn.disabled = true;
@@ -807,19 +981,24 @@ async function submitForm() {
   // Hide everything and submit
   sections.forEach(s => s.style.display = 'none');
 
-  // ── Supabase Insert ──
+  // ── Build sanitized payload ──
   const payload = {
     reg_id: APP.regId,
     first_name: val('firstName'),
     last_name: val('lastName'),
-    email: val('email'),
-    phone: val('phone'),
+    email: val('email').toLowerCase(),
+    phone: normalizePhone(val('phone')),
     year_of_study: val('year'),
     college: val('college'),
     department: val('dept'),
     participation_type: APP.mode,
     team_name: APP.mode === 'team' ? val('teamName') : null,
-    members: APP.mode === 'team' ? APP.members : null,
+    members: APP.mode === 'team' ? APP.members.map(m => ({
+      name: m.name.trim(),
+      email: m.email.trim().toLowerCase(),
+      phone: m.phone ? normalizePhone(m.phone) : '',
+      year: m.year || '',
+    })) : null,
     skills: APP.mode === 'individual' ? val('soloSkills') : null,
     solo_why: APP.mode === 'individual' ? val('soloWhy') : null,
     source: val('source'),
@@ -829,18 +1008,92 @@ async function submitForm() {
   };
 
   try {
-    const { data, error } = await db
-      .from('innovatex_registrations')
-      .insert([payload])
-      .select();
-    if (error) throw error;
-  } catch (err) {
-    console.error('Supabase error:', err);
-    // Optimistic UI: show success anyway, will retry silently
-  }
+    // ── Call Edge Function for server-side validation + insert ──
+    const response = await fetch(`${SUPABASE_URL}/functions/v1/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${SUPABASE_ANON}`,
+      },
+      body: JSON.stringify(payload),
+    });
 
-  // Phase 5: Success bloom
-  showSuccess();
+    const result = await response.json();
+
+    if (!response.ok) {
+      // Server returned an error — classify and display
+      const errMsg = result.error || 'Registration failed. Please try again.';
+      throw new Error(errMsg);
+    }
+
+    // Success — use server-generated reg_id if available
+    if (result.reg_id) APP.regId = result.reg_id;
+
+    // Phase 5: Success bloom
+    showSuccess();
+
+  } catch (err) {
+    console.error('Registration error:', err);
+
+    // ── FALLBACK: Direct Supabase insert if Edge Function unavailable ──
+    try {
+      const { data, error } = await db
+        .from('innovatex_registrations')
+        .insert([payload])
+        .select();
+
+      if (error) {
+        // Check for duplicate email error
+        if (error.code === '23505' || (error.message && error.message.includes('unique'))) {
+          throw new Error('This email is already registered for InnovateX 2026.');
+        }
+        throw error;
+      }
+
+      // Fallback succeeded
+      showSuccess();
+    } catch (fallbackErr) {
+      console.error('Fallback error:', fallbackErr);
+
+      // ── Restore form — honest UI ──
+      sections.forEach(s => {
+        s.style.display = '';
+        s.style.opacity = '';
+        s.style.transform = '';
+        s.style.transition = '';
+      });
+
+      btn.disabled = false;
+      btn.classList.remove('sweeping', 'morphing');
+      btnText.textContent = 'Confirm Entry';
+      APP.submitting = false;
+
+      showServerError(fallbackErr.message || 'Registration failed. Please check your details and try again.');
+
+      // Scroll to the error banner
+      document.getElementById('serverError').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+}
+
+/**
+ * Show the server error banner with a specific message.
+ */
+function showServerError(message) {
+  const banner = document.getElementById('serverError');
+  const text = document.getElementById('serverErrorText');
+  if (banner && text) {
+    text.textContent = message;
+    banner.classList.add('show');
+  }
+}
+
+/**
+ * Hide the server error banner.
+ */
+function hideServerError() {
+  const banner = document.getElementById('serverError');
+  if (banner) banner.classList.remove('show');
 }
 
 function wait(ms) {

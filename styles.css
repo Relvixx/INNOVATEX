@@ -748,6 +748,59 @@ body.team-mode .trace-line-fill {
   transform: translateY(0);
 }
 
+/* Valid field — subtle confirmation indicator */
+.field input.field-valid,
+.field select.field-valid,
+.field textarea.field-valid {
+  border-color: rgba(74, 240, 255, 0.25);
+  border-left: 3px solid rgba(74, 240, 255, 0.4);
+}
+
+/* ── SERVER ERROR BANNER ── */
+.server-error-banner {
+  display: none;
+  align-items: flex-start;
+  gap: 12px;
+  background: rgba(232, 25, 44, 0.08);
+  border: 1px solid rgba(232, 25, 44, 0.3);
+  border-left: 3px solid var(--signal-red);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-top: 20px;
+  animation: sectionReveal var(--dur-reveal) var(--ease-reveal);
+}
+.server-error-banner.show {
+  display: flex;
+}
+.server-error-banner .seb-icon {
+  font-size: 18px;
+  color: var(--signal-red);
+  flex-shrink: 0;
+  line-height: 1.4;
+}
+.server-error-banner .seb-text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--error-text);
+  line-height: 1.65;
+  flex: 1;
+}
+.server-error-banner .seb-close {
+  background: none;
+  border: none;
+  color: var(--dust);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: color 0.2s, background 0.2s;
+  flex-shrink: 0;
+}
+.server-error-banner .seb-close:hover {
+  color: var(--signal-red);
+  background: rgba(232, 25, 44, 0.1);
+}
+
 /* Autofill shimmer */
 .field input.shimmer {
   animation: autofillShimmer 0.4s ease;

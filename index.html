@@ -119,50 +119,50 @@
             <div class="row-2">
               <div class="field">
                 <label for="firstName">FIRST NAME <span class="req">*</span></label>
-                <input type="text" id="firstName" autocomplete="given-name" placeholder="Aarav"/>
-                <div class="field-error-msg" id="e-firstName">This field needs your attention</div>
+                <input type="text" id="firstName" autocomplete="given-name" placeholder="Aarav" required minlength="2" maxlength="50" pattern="[A-Za-zÀ-ÖØ-öø-ÿ\s\-']+" aria-describedby="e-firstName"/>
+                <div class="field-error-msg" id="e-firstName" role="alert">This field needs your attention</div>
               </div>
               <div class="field">
                 <label for="lastName">LAST NAME <span class="req">*</span></label>
-                <input type="text" id="lastName" autocomplete="family-name" placeholder="Shah"/>
-                <div class="field-error-msg" id="e-lastName">This field needs your attention</div>
+                <input type="text" id="lastName" autocomplete="family-name" placeholder="Shah" required minlength="1" maxlength="50" pattern="[A-Za-zÀ-ÖØ-öø-ÿ\s\-']+" aria-describedby="e-lastName"/>
+                <div class="field-error-msg" id="e-lastName" role="alert">This field needs your attention</div>
               </div>
             </div>
             <div class="field">
               <label for="email">EMAIL ADDRESS <span class="req">*</span></label>
-              <input type="email" id="email" autocomplete="email" placeholder="you@college.edu"/>
-              <div class="field-error-msg" id="e-email">Please enter a valid email address</div>
+                <input type="email" id="email" autocomplete="email" placeholder="you@college.edu" required maxlength="255" aria-describedby="e-email"/>
+                <div class="field-error-msg" id="e-email" role="alert">Please enter a valid email address</div>
             </div>
             <div class="row-2">
               <div class="field">
                 <label for="phone">PHONE NUMBER <span class="req">*</span></label>
-                <input type="tel" id="phone" autocomplete="tel" placeholder="+91 98765 43210"/>
-                <div class="field-error-msg" id="e-phone">This field needs your attention</div>
+                <input type="tel" id="phone" autocomplete="tel" placeholder="+91 98765 43210" required minlength="10" maxlength="15" pattern="[\+]?[0-9\s\-]+" aria-describedby="e-phone"/>
+                <div class="field-error-msg" id="e-phone" role="alert">Enter a valid 10-digit phone number</div>
               </div>
               <div class="field">
                 <label for="year">YEAR OF STUDY <span class="req">*</span></label>
-                <select id="year">
+                <select id="year" required aria-describedby="e-year">
                   <option value="">Select year</option>
-                  <option>1st Year</option>
-                  <option>2nd Year</option>
-                  <option>3rd Year</option>
-                  <option>4th Year</option>
-                  <option>Postgraduate</option>
+                  <option value="1st Year">1st Year</option>
+                  <option value="2nd Year">2nd Year</option>
+                  <option value="3rd Year">3rd Year</option>
+                  <option value="4th Year">4th Year</option>
+                  <option value="Postgraduate">Postgraduate</option>
                 </select>
-                <div class="field-error-msg" id="e-year">This field needs your attention</div>
+                <div class="field-error-msg" id="e-year" role="alert">Please select your year of study</div>
               </div>
             </div>
             <div class="row-2">
               <div class="field" style="position:relative;">
                 <label for="college">COLLEGE / INSTITUTION <span class="req">*</span></label>
-                <input type="text" id="college" autocomplete="organization" placeholder="MET Bhujbal Knowledge City"/>
+                <input type="text" id="college" autocomplete="organization" placeholder="MET Bhujbal Knowledge City" required minlength="3" maxlength="200" aria-describedby="e-college"/>
                 <div class="autocomplete-dropdown" id="collegeDropdown"></div>
-                <div class="field-error-msg" id="e-college">This field needs your attention</div>
+                <div class="field-error-msg" id="e-college" role="alert">Enter your college name (min 3 characters)</div>
               </div>
               <div class="field">
                 <label for="dept">DEPARTMENT <span class="req">*</span></label>
-                <input type="text" id="dept" placeholder="Computer Engineering"/>
-                <div class="field-error-msg" id="e-dept">This field needs your attention</div>
+                <input type="text" id="dept" placeholder="Computer Engineering" required minlength="2" maxlength="100" aria-describedby="e-dept"/>
+                <div class="field-error-msg" id="e-dept" role="alert">Enter your department (min 2 characters)</div>
               </div>
             </div>
           </div>
@@ -208,7 +208,7 @@
               </div>
               <div class="field">
                 <label for="soloSkills">KEY SKILLS <span class="req">*</span></label>
-                <input type="text" id="soloSkills" placeholder="e.g. Python, UI/UX, Marketing, Finance"/>
+                <input type="text" id="soloSkills" placeholder="e.g. Python, UI/UX, Marketing, Finance" required maxlength="300" aria-describedby="e-soloSkills"/>
                 <div class="skill-tags" id="skillTags">
                   <span class="skill-tag" onclick="appendSkill('Frontend')">Frontend</span>
                   <span class="skill-tag" onclick="appendSkill('Machine Learning')">ML</span>
@@ -219,11 +219,11 @@
                   <span class="skill-tag" onclick="appendSkill('Data Science')">Data Science</span>
                   <span class="skill-tag" onclick="appendSkill('Strategy')">Strategy</span>
                 </div>
-                <div class="field-error-msg" id="e-soloSkills">Please enter at least one skill</div>
+                <div class="field-error-msg" id="e-soloSkills" role="alert">Please enter at least one skill</div>
               </div>
               <div class="field" id="soloWhyField">
                 <label for="soloWhy">WHY INNOVATEX?</label>
-                <textarea id="soloWhy" placeholder="Tell us in a sentence or two why you want to participate..."></textarea>
+                <textarea id="soloWhy" placeholder="Tell us in a sentence or two why you want to participate..." maxlength="500"></textarea>
               </div>
             </div>
           </div>
@@ -238,19 +238,19 @@
               <div class="row-2">
                 <div class="field">
                   <label for="teamName">TEAM NAME <span class="req">*</span></label>
-                  <input type="text" id="teamName" placeholder="e.g. CircuitBreakers"/>
-                  <div class="field-error-msg" id="e-teamName">This field needs your attention</div>
+                  <input type="text" id="teamName" placeholder="e.g. CircuitBreakers" required minlength="2" maxlength="100" aria-describedby="e-teamName"/>
+                  <div class="field-error-msg" id="e-teamName" role="alert">Enter a team name (2-100 characters)</div>
                 </div>
                 <div class="field">
                   <label for="teamSize">TEAM SIZE <span class="req">*</span></label>
-                  <select id="teamSize" onchange="buildMembers()">
+                  <select id="teamSize" onchange="buildMembers()" required aria-describedby="e-teamSize">
                     <option value="">Select size</option>
                     <option value="2">2 members</option>
                     <option value="3">3 members</option>
                     <option value="4">4 members</option>
                     <option value="5">5 members</option>
                   </select>
-                  <div class="field-error-msg" id="e-teamSize">This field needs your attention</div>
+                  <div class="field-error-msg" id="e-teamSize" role="alert">Please select your team size</div>
                 </div>
               </div>
             </div>
@@ -322,11 +322,11 @@
             </div>
             <div class="field">
               <label for="dietary">DIETARY / ACCESSIBILITY REQUIREMENTS</label>
-              <input type="text" id="dietary" placeholder="e.g. Vegetarian, wheelchair access (leave blank if none)"/>
+              <input type="text" id="dietary" placeholder="e.g. Vegetarian, wheelchair access (leave blank if none)" maxlength="200"/>
             </div>
             <div class="field">
               <label for="notes">ANYTHING ELSE?</label>
-              <textarea id="notes" placeholder="Optional message for the organising team..."></textarea>
+              <textarea id="notes" placeholder="Optional message for the organising team..." maxlength="500"></textarea>
             </div>
           </div>
 
@@ -360,7 +360,14 @@
             <input type="checkbox" id="consent"/>
             <label for="consent">I confirm that the information provided is accurate. I agree to the <a href="https://ecellmet.com" target="_blank">terms & conditions</a> of MET E-Cell InnovateX 2026, and consent to being contacted via the details provided.</label>
           </div>
-          <div class="field-error-msg" id="e-consent" style="margin-top:6px;">Please accept the terms to continue</div>
+          <div class="field-error-msg" id="e-consent" style="margin-top:6px;" role="alert">Please accept the terms to continue</div>
+
+          <!-- Server error banner -->
+          <div class="server-error-banner" id="serverError" role="alert">
+            <div class="seb-icon">⚠</div>
+            <div class="seb-text" id="serverErrorText">An error occurred. Please try again.</div>
+            <button type="button" class="seb-close" onclick="hideServerError()" aria-label="Dismiss error">✕</button>
+          </div>
 
           <div class="btn-row">
             <button type="button" class="btn btn-ghost" onclick="goBack(3)">← Back</button>
