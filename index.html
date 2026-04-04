@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="styles.css"/>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 
 <body>
@@ -78,9 +79,9 @@
       <h1 class="hero-title">INNOVA<span>TEX</span></h1>
       <div class="hero-tagline">The Role-Based Innovation Challenge</div>
       <div class="hero-meta">
-        <span><strong>25 March 2026</strong></span>
+        <span><strong>6 April 2026</strong></span>
         <span class="meta-dot"></span>
-        <span><strong>10:00 AM</strong></span>
+        <span><strong>11:00 AM</strong></span>
         <span class="meta-dot"></span>
         <span>MET Bhujbal, Nashik</span>
       </div>
@@ -260,6 +261,70 @@
             <div class="global-err" id="e-members">Please fill name and valid email for all team members.</div>
           </div>
 
+<!-- ════ UPI PAYMENT BLOCK — all registrations ════ -->
+<div class="payment-block" id="paymentBlock">
+
+  <!-- Header row -->
+  <div class="payment-header">
+    <div class="payment-icon">₹</div>
+    <div class="payment-header-text">
+      <div class="payment-title">Registration Fee</div>
+      <div class="payment-amount">₹50 · One-time · UPI Only</div>
+    </div>
+    <div class="payment-status-badge" id="payStatusBadge">UNPAID</div>
+  </div>
+
+  <!-- QR + Steps layout -->
+  <div class="upi-layout">
+
+    <!-- Left column: QR frame + UPI ID -->
+    <div class="upi-qr-side">
+      <div class="upi-qr-frame" id="upiQR"></div>
+      <div class="upi-id-row">
+        <span id="upiIdText">loading…</span>
+        <button type="button" class="copy-upi-btn" id="copyUpiBtn"
+                onclick="copyUpiId()">Copy ID</button>
+      </div>
+    </div>
+
+    <!-- Right column: numbered steps -->
+    <ol class="upi-steps">
+      <li>Open GPay, PhonePe, Paytm, or BHIM</li>
+      <li>Scan the QR code or manually search the UPI ID</li>
+      <li>Pay exactly <strong style="color:var(--ice)">₹50</strong> — add
+          <em>"InnovateX"</em> in the remarks/note field</li>
+      <li>After payment, open your app's transaction history and copy the
+          <strong style="color:var(--silver)">Transaction ID / UTR Number</strong></li>
+      <li>Paste it in the field below — this is your proof of payment</li>
+    </ol>
+
+  </div>
+
+  <!-- Transaction ID input -->
+  <div class="fields" style="margin-top:20px;">
+    <div class="field">
+      <label for="upiTxnId">
+        UPI TRANSACTION ID / UTR NUMBER <span class="req">*</span>
+      </label>
+      <input type="text" id="upiTxnId"
+             placeholder="e.g. 123456789012 or T25040112345"
+             maxlength="50"
+             oninput="this.value = this.value.toUpperCase(); onTxnInput();"
+             aria-describedby="e-upiTxnId"/>
+      <div class="field-error-msg" id="e-upiTxnId" role="alert">
+        Please enter your UPI Transaction ID (found in your payment app history)
+      </div>
+      <div class="upi-txn-hint">
+        📱 GPay → History → Transaction ID &nbsp;·&nbsp;
+        PhonePe → History → UTR No. &nbsp;·&nbsp;
+        Paytm → History → Order ID
+      </div>
+    </div>
+  </div>
+
+</div>
+<!-- ════ END UPI PAYMENT BLOCK ════ -->
+
           <div class="btn-row">
             <button type="button" class="btn btn-ghost" onclick="goBack(1)">← Back</button>
             <button type="button" class="btn btn-advance" onclick="advanceSection(1)">Lock Configuration</button>
@@ -396,7 +461,7 @@
         <div class="what-next">
           <div class="wn-title">What Happens Next</div>
           <div class="wn-step"><span class="wn-num">1</span><span>Check your email for a confirmation & QR entry pass</span></div>
-          <div class="wn-step"><span class="wn-num">2</span><span>Arrive at MET Bhujbal Knowledge City by <strong style="color:var(--silver)">9:45 AM</strong> on 25 March</span></div>
+          <div class="wn-step"><span class="wn-num">2</span><span>Arrive at MET Bhujbal Knowledge City by <strong style="color:var(--silver)">10:45 AM</strong> on 6 April</span></div>
           <div class="wn-step"><span class="wn-num">3</span><span>Collect your role card. Your challenge awaits.</span></div>
           <div class="wn-step"><span class="wn-num">4</span><span>Follow <strong style="color:var(--silver)">@ecell_met</strong> on Instagram for live updates</span></div>
         </div>

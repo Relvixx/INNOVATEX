@@ -46,6 +46,14 @@ const EJ = {
   adminName:       'MET E-Cell Team',
 };
 
+/* ── UPI PAYMENT CONFIG ── */
+const UPI = {
+  id:     'roshanbhagat162005@oksbi',   // ← REPLACE with your actual UPI ID, e.g. ecellmet@okaxis
+  name:   'MET E-Cell',
+  amount: 50,
+  note:   'InnovateX 2026 Team Fee',
+};
+
 /* ══════════════════════════════════════════════════════════
    LANDING ANIMATION SEQUENCE (1.8s total)
    ══════════════════════════════════════════════════════════ */
@@ -317,6 +325,8 @@ function configureStep1() {
     const whyField = document.getElementById('soloWhyField');
     if (whyField) whyField.style.display = 'none';
   }
+
+  setTimeout(initUpiQR, 150);   // init UPI QR universally
 }
 
 function buildSummaryStrip(step) {
@@ -328,11 +338,12 @@ function buildSummaryStrip(step) {
       return `${fn} ${ln} · ${em}`;
     },
     1: () => {
+      const txn = val('upiTxnId');
       if (APP.mode === 'team') {
         const tn = val('teamName');
-        return `Team: ${tn} · ${APP.members.length} members`;
+        return `Team: ${tn} · ${APP.members.length} members · ₹50 paid · UTR: ${txn || '—'}`;
       }
-      return `Solo · Skills: ${val('soloSkills')}`;
+      return `Solo · Skills: ${val('soloSkills')} · ₹50 paid · UTR: ${txn || '—'}`;
     },
     2: () => {
       const src = val('source');
@@ -582,6 +593,19 @@ function validateSection(step) {
           document.getElementById('e-members').classList.remove('show');
         }
       }
+
+    }
+
+    // ── Payment: UTR Transaction ID is required universally ──
+    if (errors.length === 0) {
+      const txn = val('upiTxnId');
+      if (txn.length < 6) {
+        showFieldError('upiTxnId', txn.length === 0
+          ? 'UPI Transaction ID is required — complete your ₹50 payment first'
+          : 'Transaction ID looks too short — please double-check and re-enter'
+        );
+        errors.push('upiTxnId');
+      }
     }
   }
 
@@ -713,7 +737,11 @@ function buildReviewPanels() {
   // Panel 2: Configuration
   if (APP.mode === 'team') {
     const tn = val('teamName');
-    const rows = [['Team Name', tn], ['Members', `${APP.members.length} operatives`]];
+    const rows = [
+      ['Team Name', tn],
+      ['Members',   `${APP.members.length} operatives`],
+      ['Payment',   `₹50 paid · UTR: ${val('upiTxnId')}`],
+    ];
     APP.members.forEach((m, i) => {
       rows.push([i === 0 ? 'Mission Lead' : `Member ${i + 1}`, m.name || '—']);
     });
@@ -724,6 +752,7 @@ function buildReviewPanels() {
     panelsHTML += buildReviewPanel('Operative Profile', '🔒', [
       ['Key Skills', skills],
       ['Experience', exp],
+      ['Payment',   `₹50 paid · UTR: ${val('upiTxnId')}`],
     ]);
   }
 
@@ -766,6 +795,96 @@ function toggleReviewPanel(panel) {
   panel.classList.toggle('expanded');
   panel.setAttribute('aria-expanded', !isExpanded);
   toggle.textContent = isExpanded ? 'UNSEAL' : 'SEAL';
+}
+
+/* ══════════════════════════════════════════════════════════
+   UPI PAYMENT — QR Generation, Copy, Input Feedback
+   ══════════════════════════════════════════════════════════ */
+
+let _qrGenerated = false;
+
+/**
+ * Generate QR code in #upiQR using the UPI deep-link format.
+ * Called once when team mode configuration step is entered.
+ */
+function initUpiQR() {
+  if (_qrGenerated) return;                         // generate only once
+  const container = document.getElementById('upiQR');
+  const idEl      = document.getElementById('upiIdText');
+  if (!container) return;
+
+  // Display UPI ID as text
+  if (idEl) idEl.textContent = UPI.id;
+
+  // UPI deep-link (opens any UPI app when scanned)
+  const upiString =
+    `upi://pay?pa=${encodeURIComponent(UPI.id)}` +
+    `&pn=${encodeURIComponent(UPI.name)}` +
+    `&am=${UPI.amount}&cu=INR` +
+    `&tn=${encodeURIComponent(UPI.note)}`;
+
+  try {
+    container.innerHTML = '';
+    new QRCode(container, {
+      text:         upiString,
+      width:        164,
+      height:       164,
+      colorDark:    '#e8192c',   // red nodes — matches form theme
+      colorLight:   '#0b0b14',   // dark background
+      correctLevel: QRCode.CorrectLevel.M,
+    });
+    _qrGenerated = true;
+  } catch (e) {
+    // Graceful fallback if QRCode library fails to load
+    container.innerHTML =
+      `<div style="width:164px;height:164px;display:flex;align-items:center;
+                   justify-content:center;text-align:center;font-size:11px;
+                   color:var(--dust);line-height:1.6;padding:12px;">
+         QR unavailable<br/>Use the UPI ID shown below
+       </div>`;
+  }
+}
+
+/**
+ * Copy UPI ID to clipboard. Falls back to execCommand for older browsers.
+ */
+function copyUpiId() {
+  const btn = document.getElementById('copyUpiBtn');
+  const set = (t, c) => { if (btn) { btn.textContent = t; btn.style.color = c || ''; } };
+
+  navigator.clipboard.writeText(UPI.id).then(() => {
+    set('Copied ✓', 'var(--ice)');
+    setTimeout(() => set('Copy ID'), 2200);
+  }).catch(() => {
+    const el = document.createElement('textarea');
+    el.value = UPI.id;
+    el.style.cssText = 'position:fixed;opacity:0;top:0;left:0;';
+    document.body.appendChild(el);
+    el.select();
+    document.execCommand('copy');
+    document.body.removeChild(el);
+    set('Copied ✓', 'var(--ice)');
+    setTimeout(() => set('Copy ID'), 2200);
+  });
+}
+
+/**
+ * Live feedback as the user types their transaction ID.
+ * Updates the UNPAID / ENTERED badge in real time.
+ */
+function onTxnInput() {
+  const v     = val('upiTxnId');
+  const badge = document.getElementById('payStatusBadge');
+  if (!badge) return;
+
+  if (v.length >= 6) {
+    badge.textContent = 'ID ENTERED';
+    badge.classList.add('entered');
+    clearFieldError('upiTxnId');
+  } else {
+    badge.textContent = 'UNPAID';
+    badge.classList.remove('entered');
+  }
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -994,8 +1113,8 @@ function buildPayloads(regId) {
     skills:       skills || 'Not specified',
     domain:       domain || 'No preference',
     source:       source,
-    event_date:   '25 March 2026',
-    event_time:   '10:00 AM',
+    event_date:   '6 April 2026',
+    event_time:   '11:00 AM',
     venue:        'MET Bhujbal Knowledge City, Nashik',
     website:      'ecellmet.com',
     instagram:    '@ecell_met',
@@ -1143,6 +1262,8 @@ async function submitForm() {
     domain_preference: val('domain') || null,
     dietary: val('dietary') || null,
     notes: val('notes') || null,
+    upi_transaction_id: val('upiTxnId'),
+    payment_status:     'pending',
   };
 
   try {

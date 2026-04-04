@@ -394,6 +394,39 @@ td{padding:12px 16px;font-size:12px;vertical-align:middle}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+/* ── Payment status badges ── */
+.pay-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  font-family:var(--font-l);font-size:10px;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;
+  padding:3px 10px;border-radius:100px;white-space:nowrap;
+}
+.pay-badge.verified{background:var(--green-dim);color:var(--green);border:1px solid var(--green-border)}
+.pay-badge.pending{background:var(--amber-dim);color:var(--amber);border:1px solid var(--amber-border)}
+.pay-badge.na{background:rgba(56,56,78,.2);color:var(--ghost);border:1px solid rgba(56,56,78,.3)}
+
+/* ── Mark Verified button ── */
+.btn-verify{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--green-dim);color:var(--green);
+  border:1px solid var(--green-border);border-radius:7px;
+  padding:7px 16px;font-family:var(--font-b);font-size:11px;
+  cursor:pointer;transition:all 180ms;margin-top:6px;
+}
+.btn-verify:hover{background:rgba(52,211,153,.2);box-shadow:0 2px 10px rgba(52,211,153,.15)}
+.btn-verify:disabled{opacity:.4;cursor:not-allowed}
+
+/* ── Already verified note ── */
+.pay-verified-note{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:12px;color:var(--green);margin-top:6px;
+}
+
+/* ── Fix stats grid for 6 cards ── */
+.stats-row{grid-template-columns:repeat(6,1fr)!important}
+@media(max-width:1100px){.stats-row{grid-template-columns:repeat(3,1fr)!important}}
+@media(max-width:560px){.stats-row{grid-template-columns:repeat(2,1fr)!important}}
+
 </style>
 </head>
 <body>
@@ -474,6 +507,11 @@ td{padding:12px 16px;font-size:12px;vertical-align:middle}
         <div class="stat-val" id="statColleges">—</div>
         <div class="stat-sub">unique institutions</div>
       </div>
+      <div class="stat-card green">
+        <div class="stat-lbl">Payments Verified</div>
+        <div class="stat-val" id="statVerified">—</div>
+        <div class="stat-sub" id="statPending">— pending</div>
+      </div>
     </div>
 
     <!-- Toolbar -->
@@ -487,6 +525,12 @@ td{padding:12px 16px;font-size:12px;vertical-align:middle}
         <option value="">All Modes</option>
         <option value="individual">Solo Only</option>
         <option value="team">Teams Only</option>
+      </select>
+      <select class="filter-select" id="payFilter" onchange="applyFilters()">
+        <option value="">All Payments</option>
+        <option value="pending">Pending Only</option>
+        <option value="verified">Verified Only</option>
+        <option value="not_required">N/A (Solo)</option>
       </select>
       <select class="filter-select" id="sortSelect" onchange="applyFilters()">
         <option value="newest">Newest First</option>
@@ -522,6 +566,7 @@ td{padding:12px 16px;font-size:12px;vertical-align:middle}
               <th>Email</th>
               <th>College</th>
               <th>Mode</th>
+              <th>Payment</th>
               <th>Source</th>
               <th class="sortable" onclick="sortBy('date')">Registered</th>
               <th style="width:64px"></th>
@@ -656,6 +701,12 @@ function updateStats(rows) {
   document.getElementById('statTeams').textContent    = teams;
   document.getElementById('statToday').textContent    = today;
   document.getElementById('statColleges').textContent = colleges;
+
+  // Payment stats
+  const verified = rows.filter(r => r.payment_status === 'verified').length;
+  const pending  = rows.filter(r => r.payment_status === 'pending').length;
+  document.getElementById('statVerified').textContent = verified;
+  document.getElementById('statPending').textContent  = pending + ' pending';
 }
 
 /* ═══════════════════════════════════════════════════
@@ -675,12 +726,15 @@ function applyFilters() {
       (r.email || '').toLowerCase().includes(q) ||
       (r.college || '').toLowerCase().includes(q) ||
       (r.reg_id || '').toLowerCase().includes(q) ||
-      (r.team_name || '').toLowerCase().includes(q)
+      (r.team_name          || '').toLowerCase().includes(q) ||
+      (r.upi_transaction_id || '').toLowerCase().includes(q)
     );
   }
 
   // Mode filter
   if (mode) rows = rows.filter(r => r.participation_type === mode);
+  const payF = document.getElementById('payFilter').value;
+  if (payF) rows = rows.filter(r => r.payment_status === payF);
 
   // Sort
   rows.sort((a, b) => {
@@ -747,6 +801,11 @@ function buildRow(r, num) {
   const modeBadge= mode === 'team'
     ? `<span class="mode-badge team">Team</span>`
     : `<span class="mode-badge solo">Solo</span>`;
+  const ps = r.payment_status || 'not_required';
+  const payBadge =
+    ps === 'verified' ? `<span class="pay-badge verified">✓ Verified</span>` :
+    ps === 'pending'  ? `<span class="pay-badge pending">⏳ Pending</span>` :
+                        `<span class="pay-badge na">N/A</span>`;
   const source   = sanitize(r.source || '—');
   const dateStr  = r.created_at
     ? new Date(r.created_at).toLocaleString('en-IN', { dateStyle:'short', timeStyle:'short' })
@@ -760,6 +819,7 @@ function buildRow(r, num) {
       <td><span class="cell-email">${email}</span></td>
       <td><span class="cell-college" title="${college}">${college}</span></td>
       <td>${modeBadge}</td>
+      <td>${payBadge}</td>
       <td><span class="cell-source" title="${source}">${source}</span></td>
       <td><span class="cell-date">${dateStr}</span></td>
       <td>
@@ -768,7 +828,7 @@ function buildRow(r, num) {
       </td>
     </tr>
     <tr class="detail-row" id="detail-${r.reg_id}">
-      <td colspan="9" class="detail-cell">
+      <td colspan="10" class="detail-cell">
         ${buildDetailInner(r)}
       </td>
     </tr>`;
@@ -809,6 +869,29 @@ function buildDetailInner(r) {
   if (r.dietary) html += detailBlock('Dietary / Access', r.dietary);
   if (r.notes)   html += detailBlock('Notes', r.notes);
 
+  // ── Payment section (all registrations) ──
+  const ps       = r.payment_status || 'pending';
+  const txnId    = r.upi_transaction_id || '—';
+  const isVerified = ps === 'verified';
+
+  html += `
+    <div class="detail-block">
+      <div class="detail-key">UPI Transaction ID</div>
+      <div class="detail-val mono">${sanitize(txnId)}</div>
+    </div>
+    <div class="detail-block">
+      <div class="detail-key">Payment Status</div>
+      <div class="detail-val">
+        ${isVerified
+          ? `<div class="pay-verified-note">✓ Verified by admin</div>`
+          : `<button class="btn-verify" id="verifyBtn-${r.reg_id}"
+                     onclick="markVerified('${r.reg_id}')">
+               ✓ Mark as Verified
+             </button>`
+        }
+      </div>
+    </div>`;
+
   html += `</div>`;
   return html;
 }
@@ -835,6 +918,36 @@ function toggleDetail(regId) {
     btn.classList.add('open');
     btn.textContent = '▲';
     expandedIds.add(regId);
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   PAYMENT — Mark as Verified
+═══════════════════════════════════════════════════ */
+async function markVerified(regId) {
+  const btn = document.getElementById('verifyBtn-' + regId);
+  if (btn) { btn.disabled = true; btn.textContent = 'Verifying…'; }
+
+  try {
+    const { error } = await db
+      .from(TABLE_NAME)
+      .update({ payment_status: 'verified' })
+      .eq('reg_id', regId);
+
+    if (error) throw error;
+
+    // Update local cache so the re-render reflects the change immediately
+    const row = ALL_ROWS.find(r => r.reg_id === regId);
+    if (row) row.payment_status = 'verified';
+
+    updateStats(ALL_ROWS);    // refresh payment stats card
+    applyFilters();           // re-render table with green badge
+    showToast('Payment marked as verified ✓', 'success');
+
+  } catch (err) {
+    console.error('Verify error:', err);
+    showToast('Update failed: ' + (err.message || 'Unknown error'), 'error');
+    if (btn) { btn.disabled = false; btn.textContent = '✓ Mark as Verified'; }
   }
 }
 
@@ -869,6 +982,8 @@ function exportExcel() {
       'Domain Preference':r.domain_preference || '',
       'Dietary / Access': r.dietary || '',
       'Notes':            r.notes || '',
+      'UPI Transaction ID': r.upi_transaction_id || '',
+      'Payment Status':     r.payment_status || '',
       'Registered At':    r.created_at
         ? new Date(r.created_at).toLocaleString('en-IN', { timeZone:'Asia/Kolkata' })
         : '',
@@ -882,6 +997,7 @@ function exportExcel() {
     {wch:4},{wch:16},{wch:14},{wch:14},{wch:28},{wch:14},{wch:8},
     {wch:30},{wch:20},{wch:12},{wch:18},{wch:50},{wch:25},{wch:30},
     {wch:22},{wch:20},{wch:14},{wch:25},{wch:20},
+    {wch:22},{wch:14}
   ];
 
   const wb = XLSX.utils.book_new();
@@ -896,6 +1012,8 @@ function exportExcel() {
     ['Individual (Solo)',   ALL_ROWS.filter(r => r.participation_type === 'individual').length],
     ['Teams',              ALL_ROWS.filter(r => r.participation_type === 'team').length],
     ['Unique Colleges',    new Set(ALL_ROWS.map(r => r.college)).size],
+    ['Payments Verified', ALL_ROWS.filter(r => r.payment_status === 'verified').length],
+    ['Payments Pending',  ALL_ROWS.filter(r => r.payment_status === 'pending').length],
   ];
   const ws2 = XLSX.utils.aoa_to_sheet(summaryData);
   ws2['!cols'] = [{wch:28},{wch:20}];
@@ -915,7 +1033,8 @@ function exportCSV() {
   const headers = [
     'Reg ID','First Name','Last Name','Email','Phone','Year','College',
     'Department','Mode','Team Name','Members','Skills','Source',
-    'Domain','Dietary','Notes','Registered At'
+    'Domain','Dietary','Notes','Registered At',
+    'UPI Txn ID', 'Payment Status'
   ];
 
   const csvRows = ALL_ROWS.map(r => {
@@ -927,7 +1046,8 @@ function exportCSV() {
       r.participation_type === 'team' ? 'Team' : 'Individual',
       r.team_name || '', memberStr, r.skills || '', r.source || '',
       r.domain_preference || '', r.dietary || '', r.notes || '',
-      r.created_at ? new Date(r.created_at).toLocaleString('en-IN') : ''
+      r.created_at ? new Date(r.created_at).toLocaleString('en-IN') : '',
+      r.upi_transaction_id || '', r.payment_status || ''
     ].map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(',');
   });
 
