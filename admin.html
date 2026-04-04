@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>InnovateX 2026 — Admin Terminal | MET E-Cell</title>
+
+<!--
+  ╔══════════════════════════════════════════════════════════╗
+  ║   INNOVATEX 2026 — ADMIN TERMINAL                        ║
+  ║   MET E-Cell · Nashik                                    ║
+  ╠══════════════════════════════════════════════════════════╣
+  ║   BEFORE FIRST USE — run this SQL in Supabase:           ║
+  ║                                                          ║
+  ║   CREATE POLICY "admin_read"                             ║
+  ║   ON innovatex_registrations                             ║
+  ║   FOR SELECT TO anon USING (true);                       ║
+  ║                                                          ║
+  ║   (Keeps INSERT working + enables this panel to read)    ║
+  ║                                                          ║
+  ║   TO CHANGE THE ADMIN PIN:                               ║
+  ║   Find ADMIN_PIN below and change the value.             ║
+  ║   Default: ecell2026                                     ║
+  ╚══════════════════════════════════════════════════════════╝
+-->
+
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+/* ═══ TOKENS ═══ */
+:root{
+  --void:#04040a;--deep:#0b0b14;--lift:#131320;--glass:#1a1a2a;--surface3:#20202e;
+  --border:rgba(255,255,255,0.065);--border-h:rgba(255,255,255,0.12);
+  --border-r:rgba(232,25,44,0.4);
+  --red:#e8192c;--red-h:#ff2438;--red-glow:rgba(232,25,44,0.18);--red-dim:rgba(232,25,44,0.08);
+  --ice:#4af0ff;--ice-dim:rgba(74,240,255,0.1);--ice-border:rgba(74,240,255,0.25);
+  --green:#34d399;--green-dim:rgba(52,211,153,0.1);--green-border:rgba(52,211,153,0.3);
+  --amber:#f59e0b;--amber-dim:rgba(245,158,11,0.1);--amber-border:rgba(245,158,11,0.3);
+  --silver:#c4c4d4;--dust:#686880;--ghost:#38384e;
+  --font-d:'Orbitron',monospace;--font-b:'DM Mono',monospace;--font-l:'Rajdhani',sans-serif;
+  --eq:cubic-bezier(0.22,1,0.36,1);
+  --radius:10px;--radius-lg:16px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font-b);background:var(--void);color:var(--silver);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+/* ═══ BACKGROUND GRID ═══ */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(232,25,44,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(232,25,44,0.03) 1px,transparent 1px);
+  background-size:44px 44px;
+  mask-image:radial-gradient(ellipse 80% 80% at 50% 50%,black 30%,transparent 100%);
+}
+
+/* ═══════════════════════════════════
+   LOGIN SCREEN
+═══════════════════════════════════ */
+#loginScreen{
+  position:fixed;inset:0;z-index:200;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--void);
+  transition:opacity 400ms ease,transform 400ms var(--eq);
+}
+#loginScreen.exiting{opacity:0;transform:scale(.97);pointer-events:none}
+
+.login-card{
+  width:100%;max-width:400px;padding:0 20px;
+  display:flex;flex-direction:column;align-items:center;text-align:center;
+  position:relative;z-index:1;
+}
+.login-logo{
+  width:52px;height:52px;border-radius:12px;object-fit:cover;
+  border:1px solid var(--border-r);margin-bottom:20px;
+  box-shadow:0 0 20px var(--red-dim);
+}
+.login-eyebrow{
+  font-family:var(--font-l);font-size:10px;font-weight:700;
+  letter-spacing:.2em;text-transform:uppercase;
+  color:var(--dust);margin-bottom:6px;
+}
+.login-title{
+  font-family:var(--font-d);font-size:28px;font-weight:800;
+  color:#fff;letter-spacing:.06em;margin-bottom:4px;
+}
+.login-sub{
+  font-size:11px;color:var(--dust);letter-spacing:.06em;margin-bottom:36px;
+}
+.pin-label{
+  font-family:var(--font-l);font-size:10px;font-weight:700;
+  letter-spacing:.18em;text-transform:uppercase;
+  color:var(--dust);margin-bottom:12px;
+}
+.pin-wrap{position:relative;width:100%}
+.pin-input{
+  width:100%;background:var(--lift);
+  border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 20px;font-family:var(--font-b);font-size:20px;
+  color:var(--silver);outline:none;text-align:center;
+  letter-spacing:.4em;transition:border-color 200ms,box-shadow 200ms;
+  -webkit-text-security:disc;
+}
+.pin-input:focus{border-color:var(--border-r);box-shadow:0 0 0 3px var(--red-dim)}
+.pin-input.shake{animation:shake 400ms ease}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.pin-err{
+  font-size:11px;color:var(--red);margin-top:8px;
+  min-height:16px;transition:opacity 200ms;
+}
+.btn-login{
+  width:100%;margin-top:20px;
+  background:var(--red);color:#fff;border:none;border-radius:var(--radius);
+  padding:15px;font-family:var(--font-b);font-size:13px;font-weight:500;
+  letter-spacing:.06em;cursor:pointer;
+  transition:background 200ms,box-shadow 200ms;
+}
+.btn-login:hover{background:var(--red-h);box-shadow:0 4px 20px var(--red-glow)}
+.login-hint{font-size:11px;color:var(--ghost);margin-top:16px;line-height:1.6}
+.login-hint strong{color:var(--dust)}
+
+/* ═══════════════════════════════════
+   DASHBOARD
+═══════════════════════════════════ */
+#dashboard{position:relative;z-index:1;display:none;min-height:100vh}
+#dashboard.show{display:flex;flex-direction:column}
+
+/* Top Bar */
+.top-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 28px;
+  background:var(--deep);border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:50;
+  flex-wrap:wrap;gap:10px;
+}
+.top-bar-left{display:flex;align-items:center;gap:14px}
+.tb-logo{width:32px;height:32px;border-radius:7px;object-fit:cover}
+.tb-title{
+  font-family:var(--font-d);font-size:13px;font-weight:700;
+  color:#fff;letter-spacing:.08em;
+}
+.tb-org{font-size:10px;color:var(--dust);letter-spacing:.08em;display:block}
+.tb-badge{
+  display:flex;align-items:center;gap:6px;
+  font-size:10px;color:var(--red);
+  background:var(--red-dim);border:1px solid rgba(232,25,44,.22);
+  padding:4px 12px;border-radius:100px;letter-spacing:.05em;
+  font-family:var(--font-b);
+}
+.tb-dot{width:5px;height:5px;background:var(--red);border-radius:50%;box-shadow:0 0 6px var(--red);animation:blink 1.8s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.top-bar-right{display:flex;align-items:center;gap:10px}
+.sync-time{font-size:11px;color:var(--ghost);letter-spacing:.04em}
+.btn-topbar{
+  background:none;border:1px solid var(--border);border-radius:8px;
+  padding:7px 14px;font-family:var(--font-b);font-size:11px;
+  color:var(--dust);cursor:pointer;transition:all 180ms;
+  display:flex;align-items:center;gap:6px;
+}
+.btn-topbar:hover{border-color:var(--border-h);color:var(--silver)}
+.btn-topbar.danger:hover{border-color:rgba(232,25,44,.4);color:var(--red)}
+
+/* Main content */
+.dash-body{padding:28px 28px 60px;max-width:1400px;width:100%;margin:0 auto}
+
+/* Stats Row */
+.stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:28px}
+@media(max-width:900px){.stats-row{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:560px){.stats-row{grid-template-columns:repeat(2,1fr)}}
+
+.stat-card{
+  background:var(--deep);border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:18px 20px;position:relative;overflow:hidden;
+  transition:border-color 200ms;
+}
+.stat-card:hover{border-color:var(--border-h)}
+.stat-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(232,25,44,.3),transparent);
+}
+.stat-lbl{
+  font-family:var(--font-l);font-size:10px;font-weight:700;
+  letter-spacing:.16em;text-transform:uppercase;color:var(--dust);
+  margin-bottom:10px;
+}
+.stat-val{
+  font-family:var(--font-d);font-size:32px;font-weight:700;
+  color:#fff;line-height:1;margin-bottom:4px;
+}
+.stat-sub{font-size:11px;color:var(--ghost)}
+.stat-card.ice .stat-val{color:var(--ice)}
+.stat-card.green .stat-val{color:var(--green)}
+.stat-card.amber .stat-val{color:var(--amber)}
+
+/* Toolbar */
+.toolbar{
+  display:flex;align-items:center;gap:12px;
+  margin-bottom:20px;flex-wrap:wrap;
+}
+.search-wrap{position:relative;flex:1;min-width:200px}
+.search-wrap::before{
+  content:'⌕';position:absolute;left:14px;top:50%;transform:translateY(-50%);
+  font-size:16px;color:var(--dust);pointer-events:none;
+}
+.search-input{
+  width:100%;background:var(--lift);border:1px solid var(--border);
+  border-radius:var(--radius);padding:11px 14px 11px 40px;
+  font-family:var(--font-b);font-size:13px;color:var(--silver);
+  outline:none;transition:border-color 200ms,box-shadow 200ms;
+}
+.search-input:focus{border-color:var(--border-r);box-shadow:0 0 0 3px var(--red-dim)}
+.search-input::placeholder{color:var(--ghost)}
+
+.filter-select{
+  background:var(--lift);border:1px solid var(--border);border-radius:var(--radius);
+  padding:11px 36px 11px 14px;font-family:var(--font-b);font-size:12px;
+  color:var(--silver);outline:none;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23686880' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;
+  transition:border-color 200ms;-webkit-appearance:none;
+}
+.filter-select:focus{border-color:var(--border-r);outline:none}
+.filter-select option{background:var(--glass)}
+
+.btn-refresh{
+  background:none;border:1px solid var(--border);border-radius:var(--radius);
+  padding:11px 18px;font-family:var(--font-b);font-size:12px;
+  color:var(--dust);cursor:pointer;white-space:nowrap;
+  display:flex;align-items:center;gap:7px;
+  transition:all 180ms;
+}
+.btn-refresh:hover{border-color:var(--border-h);color:var(--silver)}
+.btn-refresh.spinning .refresh-icon{animation:spin 600ms linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.refresh-icon{display:inline-block}
+
+/* Export buttons */
+.export-group{display:flex;gap:8px}
+.btn-export{
+  border:none;border-radius:var(--radius);
+  padding:11px 18px;font-family:var(--font-b);font-size:12px;
+  cursor:pointer;white-space:nowrap;
+  display:flex;align-items:center;gap:7px;
+  transition:all 200ms;font-weight:500;
+}
+.btn-export.xlsx{background:rgba(52,211,153,.12);color:var(--green);border:1px solid var(--green-border)}
+.btn-export.xlsx:hover{background:rgba(52,211,153,.2);box-shadow:0 2px 12px rgba(52,211,153,.15)}
+.btn-export.csv{background:rgba(74,240,255,.1);color:var(--ice);border:1px solid var(--ice-border)}
+.btn-export.csv:hover{background:rgba(74,240,255,.18);box-shadow:0 2px 12px rgba(74,240,255,.12)}
+.btn-export:disabled{opacity:.4;cursor:not-allowed}
+
+/* Results count */
+.results-meta{font-size:11px;color:var(--dust);margin-bottom:14px;letter-spacing:.04em}
+.results-meta strong{color:var(--silver)}
+
+/* Table */
+.table-wrap{
+  background:var(--deep);border:1px solid var(--border);border-radius:var(--radius-lg);
+  overflow:hidden;
+}
+.table-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:860px}
+thead{background:var(--lift);border-bottom:1px solid var(--border)}
+thead th{
+  padding:13px 16px;
+  font-family:var(--font-l);font-size:10px;font-weight:700;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--dust);
+  text-align:left;white-space:nowrap;user-select:none;
+}
+thead th.sortable{cursor:pointer;transition:color 150ms}
+thead th.sortable:hover{color:var(--silver)}
+thead th.sorted{color:var(--red)}
+tbody tr{border-bottom:1px solid rgba(255,255,255,.04);transition:background 120ms}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--lift)}
+tbody tr.expanded{background:rgba(232,25,44,.04)}
+td{padding:12px 16px;font-size:12px;vertical-align:middle}
+
+/* Cell styles */
+.cell-num{color:var(--ghost);font-size:11px;font-family:var(--font-d)}
+.cell-regid{font-family:var(--font-d);font-size:11px;color:var(--ice);letter-spacing:.06em}
+.cell-name{font-weight:500;color:var(--silver)}
+.cell-email{color:var(--dust);font-size:11px}
+.cell-college{color:var(--dust);font-size:11px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mode-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  font-family:var(--font-l);font-size:10px;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;padding:3px 10px;border-radius:100px;
+}
+.mode-badge.solo{background:rgba(74,240,255,.1);color:var(--ice);border:1px solid rgba(74,240,255,.25)}
+.mode-badge.team{background:var(--red-dim);color:var(--red);border:1px solid rgba(232,25,44,.25)}
+.cell-date{font-size:11px;color:var(--ghost)}
+.cell-source{font-size:11px;color:var(--dust);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Expand button */
+.btn-expand{
+  background:none;border:1px solid var(--border);border-radius:6px;
+  padding:4px 10px;font-size:12px;color:var(--dust);cursor:pointer;
+  transition:all 150ms;
+}
+.btn-expand:hover{border-color:var(--border-h);color:var(--silver)}
+.btn-expand.open{border-color:var(--border-r);color:var(--red);background:var(--red-dim)}
+
+/* Expanded detail row */
+.detail-row{display:none}
+.detail-row.show{display:table-row}
+.detail-cell{
+  background:rgba(232,25,44,.03);
+  border-bottom:1px solid var(--border);
+  padding:0 !important;
+}
+.detail-inner{
+  padding:16px 24px;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+  gap:16px;
+}
+.detail-block{}
+.detail-key{
+  font-family:var(--font-l);font-size:10px;font-weight:700;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--dust);margin-bottom:5px;
+}
+.detail-val{font-size:13px;color:var(--silver);line-height:1.6;word-break:break-word}
+.detail-val.mono{font-family:var(--font-d);font-size:11px;color:var(--ice)}
+.members-list{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.member-entry{
+  background:var(--lift);border:1px solid var(--border);border-left:2px solid var(--red);
+  border-radius:6px;padding:8px 12px;
+}
+.member-entry.lead{border-left-color:var(--amber)}
+.member-tag{
+  font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  margin-bottom:3px;
+}
+.member-tag.lead{color:var(--amber)}
+.member-tag.mem{color:var(--red)}
+.member-name{font-size:12px;color:var(--silver);font-weight:500}
+.member-email{font-size:11px;color:var(--dust)}
+
+/* Empty / loading states */
+.table-state{
+  padding:60px 20px;text-align:center;
+  font-size:13px;color:var(--dust);
+}
+.table-state-icon{font-size:32px;margin-bottom:14px;opacity:.4}
+.table-state-title{font-family:var(--font-d);font-size:16px;color:var(--silver);margin-bottom:8px}
+.table-state-sub{font-size:12px;color:var(--ghost)}
+
+/* Loading spinner */
+.spinner{
+  width:36px;height:36px;border:2px solid var(--border);
+  border-top-color:var(--red);border-radius:50%;
+  animation:spin 700ms linear infinite;margin:0 auto 16px;
+}
+
+/* Toast notification */
+#toast{
+  position:fixed;bottom:24px;right:24px;z-index:300;
+  background:var(--glass);border:1px solid var(--border);border-radius:var(--radius);
+  padding:12px 20px;font-size:13px;color:var(--silver);
+  display:flex;align-items:center;gap:10px;
+  box-shadow:0 8px 32px rgba(0,0,0,.4);
+  transform:translateY(80px);opacity:0;
+  transition:transform 300ms var(--eq),opacity 300ms ease;
+  pointer-events:none;
+}
+#toast.show{transform:translateY(0);opacity:1}
+#toast.success .toast-dot{background:var(--green);box-shadow:0 0 8px var(--green)}
+#toast.error .toast-dot{background:var(--red);box-shadow:0 0 8px var(--red)}
+.toast-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--void)}
+::-webkit-scrollbar-thumb{background:var(--ghost);border-radius:3px}
+
+/* Focus states */
+:focus-visible{outline:none;box-shadow:0 0 0 2px var(--void),0 0 0 4px rgba(232,25,44,.6);border-radius:4px}
+
+/* Mobile */
+@media(max-width:640px){
+  .dash-body{padding:16px 14px 48px}
+  .top-bar{padding:12px 14px}
+  .tb-title{font-size:11px}
+  .sync-time{display:none}
+  .toolbar{gap:8px}
+  .export-group{width:100%}
+  .btn-export{flex:1;justify-content:center}
+  .stats-row{grid-template-columns:repeat(2,1fr);gap:10px}
+  .stat-val{font-size:26px}
+}
+
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     LOGIN SCREEN
+══════════════════════════════════════ -->
+<div id="loginScreen">
+  <div class="login-card">
+    <img src="logo.jpeg" alt="MET E-Cell" class="login-logo"/>
+    <div class="login-eyebrow">MET E-Cell · InnovateX 2026</div>
+    <div class="login-title">ADMIN TERMINAL</div>
+    <div class="login-sub">Restricted access — authorised personnel only</div>
+    <div class="pin-label">Enter Access PIN</div>
+    <div class="pin-wrap">
+      <input type="password" class="pin-input" id="pinInput"
+             placeholder="••••••••" maxlength="20"
+             autocomplete="current-password"
+             onkeydown="if(event.key==='Enter')attemptLogin()"/>
+    </div>
+    <div class="pin-err" id="pinErr"></div>
+    <button class="btn-login" onclick="attemptLogin()">ACCESS TERMINAL →</button>
+    <p class="login-hint">This panel is for <strong>MET E-Cell leads and seniors only</strong>.<br/>Do not share this URL publicly.</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     DASHBOARD
+══════════════════════════════════════ -->
+<div id="dashboard">
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="top-bar-left">
+      <img src="logo.jpeg" alt="MET E-Cell" class="tb-logo"/>
+      <div>
+        <div class="tb-title">ADMIN TERMINAL</div>
+        <span class="tb-org">InnovateX 2026 · MET E-Cell</span>
+      </div>
+      <span class="tb-badge"><span class="tb-dot"></span>LIVE DATA</span>
+    </div>
+    <div class="top-bar-right">
+      <span class="sync-time" id="syncTime">Not synced</span>
+      <button class="btn-topbar" onclick="loadData()">
+        <span class="refresh-icon" id="refreshIcon">↻</span> Refresh
+      </button>
+      <button class="btn-topbar danger" onclick="logout()">✕ Logout</button>
+    </div>
+  </div>
+
+  <!-- Dashboard Body -->
+  <div class="dash-body">
+
+    <!-- Stats -->
+    <div class="stats-row" id="statsRow">
+      <div class="stat-card">
+        <div class="stat-lbl">Total Registrations</div>
+        <div class="stat-val" id="statTotal">—</div>
+        <div class="stat-sub">all participants</div>
+      </div>
+      <div class="stat-card ice">
+        <div class="stat-lbl">Individual</div>
+        <div class="stat-val" id="statSolo">—</div>
+        <div class="stat-sub">solo entries</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-lbl">Teams</div>
+        <div class="stat-val" id="statTeams">—</div>
+        <div class="stat-sub">registered teams</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-lbl">Registered Today</div>
+        <div class="stat-val" id="statToday">—</div>
+        <div class="stat-sub">in last 24 hours</div>
+      </div>
+      <div class="stat-card amber">
+        <div class="stat-lbl">Colleges</div>
+        <div class="stat-val" id="statColleges">—</div>
+        <div class="stat-sub">unique institutions</div>
+      </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="search-wrap">
+        <input type="text" class="search-input" id="searchInput"
+               placeholder="Search by name, email, college, Reg ID…"
+               oninput="applyFilters()"/>
+      </div>
+      <select class="filter-select" id="modeFilter" onchange="applyFilters()">
+        <option value="">All Modes</option>
+        <option value="individual">Solo Only</option>
+        <option value="team">Teams Only</option>
+      </select>
+      <select class="filter-select" id="sortSelect" onchange="applyFilters()">
+        <option value="newest">Newest First</option>
+        <option value="oldest">Oldest First</option>
+        <option value="name">Name A–Z</option>
+        <option value="college">College A–Z</option>
+      </select>
+      <button class="btn-refresh" id="btnRefresh" onclick="loadData()">
+        <span class="refresh-icon" id="refreshIcon2">↻</span> Sync
+      </button>
+      <div class="export-group">
+        <button class="btn-export xlsx" id="btnXlsx" onclick="exportExcel()" disabled>
+          ⬇ Excel
+        </button>
+        <button class="btn-export csv" id="btnCsv" onclick="exportCSV()" disabled>
+          ⬇ CSV
+        </button>
+      </div>
+    </div>
+
+    <!-- Results meta -->
+    <div class="results-meta" id="resultsMeta"></div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <div class="table-scroll">
+        <table id="dataTable">
+          <thead>
+            <tr>
+              <th style="width:44px">#</th>
+              <th>Reg ID</th>
+              <th class="sortable" onclick="sortBy('name')">Name</th>
+              <th>Email</th>
+              <th>College</th>
+              <th>Mode</th>
+              <th>Source</th>
+              <th class="sortable" onclick="sortBy('date')">Registered</th>
+              <th style="width:64px"></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+        <div id="tableState" class="table-state">
+          <div class="spinner"></div>
+          <div class="table-state-title">Loading data…</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"><span class="toast-dot"></span><span id="toastMsg"></span></div>
+
+<script>
+/* ═══════════════════════════════════════════════════
+   CONFIGURATION — CHANGE THESE VALUES
+═══════════════════════════════════════════════════ */
+const ADMIN_PIN       = 'ecell2026';   // ← Change this before deployment
+const SUPABASE_URL    = 'https://vqhpevyxleshuluuzeno.supabase.co';
+const SUPABASE_ANON   = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZxaHBldnl4bGVzaHVsdXV6ZW5vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1OTMxMzYsImV4cCI6MjA5MDE2OTEzNn0.6S9-w3YUIsuRJnbdilkSBELfTmedE5ldBguRa99WwTw';
+const TABLE_NAME      = 'innovatex_registrations';
+const EVENT_NAME      = 'InnovateX 2026';
+
+/* ═══════════════════════════════════════════════════
+   APP STATE
+═══════════════════════════════════════════════════ */
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+let ALL_ROWS   = [];  // raw data from Supabase
+let SHOWN_ROWS = [];  // after filter/sort
+let expandedIds = new Set();
+let sortState   = { key: 'date', dir: 'desc' };
+
+/* ═══════════════════════════════════════════════════
+   AUTH
+═══════════════════════════════════════════════════ */
+function attemptLogin() {
+  const pin = document.getElementById('pinInput').value;
+  if (pin === ADMIN_PIN) {
+    sessionStorage.setItem('inx_admin', '1');
+    document.getElementById('loginScreen').classList.add('exiting');
+    setTimeout(() => {
+      document.getElementById('loginScreen').style.display = 'none';
+      const dash = document.getElementById('dashboard');
+      dash.classList.add('show');
+      loadData();
+    }, 420);
+  } else {
+    const input = document.getElementById('pinInput');
+    document.getElementById('pinErr').textContent = 'Incorrect PIN — try again';
+    input.classList.add('shake');
+    input.value = '';
+    setTimeout(() => {
+      input.classList.remove('shake');
+      document.getElementById('pinErr').textContent = '';
+    }, 500);
+  }
+}
+
+function logout() {
+  sessionStorage.removeItem('inx_admin');
+  document.getElementById('dashboard').classList.remove('show');
+  document.getElementById('dashboard').style.display = 'none';
+  const ls = document.getElementById('loginScreen');
+  ls.style.display = 'flex';
+  ls.classList.remove('exiting');
+  document.getElementById('pinInput').value = '';
+}
+
+// Auto-restore session on reload
+if (sessionStorage.getItem('inx_admin') === '1') {
+  document.getElementById('loginScreen').style.display = 'none';
+  const dash = document.getElementById('dashboard');
+  dash.style.display = 'flex';
+  dash.classList.add('show');
+  window.addEventListener('DOMContentLoaded', loadData);
+}
+
+/* ═══════════════════════════════════════════════════
+   DATA — Fetch from Supabase
+═══════════════════════════════════════════════════ */
+async function loadData() {
+  setLoadingState();
+  const btn = document.getElementById('btnRefresh');
+  btn.classList.add('spinning');
+
+  try {
+    const { data, error } = await db
+      .from(TABLE_NAME)
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    ALL_ROWS = data || [];
+    updateStats(ALL_ROWS);
+    applyFilters();
+    document.getElementById('syncTime').textContent = 'Synced ' + new Date().toLocaleTimeString('en-IN');
+    document.getElementById('btnXlsx').disabled = false;
+    document.getElementById('btnCsv').disabled  = false;
+    showToast('Data loaded — ' + ALL_ROWS.length + ' registrations', 'success');
+  } catch (err) {
+    console.error('Load error:', err);
+    showTableError(err.message || 'Failed to load data. Check your Supabase RLS policy.');
+    showToast('Failed to load data', 'error');
+  } finally {
+    btn.classList.remove('spinning');
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   STATS
+═══════════════════════════════════════════════════ */
+function updateStats(rows) {
+  const solo  = rows.filter(r => r.participation_type === 'individual').length;
+  const teams = rows.filter(r => r.participation_type === 'team').length;
+  const today = rows.filter(r => {
+    const d = new Date(r.created_at);
+    const now = new Date();
+    return d.toDateString() === now.toDateString();
+  }).length;
+  const colleges = new Set(rows.map(r => (r.college || '').trim().toLowerCase()).filter(Boolean)).size;
+
+  document.getElementById('statTotal').textContent    = rows.length;
+  document.getElementById('statSolo').textContent     = solo;
+  document.getElementById('statTeams').textContent    = teams;
+  document.getElementById('statToday').textContent    = today;
+  document.getElementById('statColleges').textContent = colleges;
+}
+
+/* ═══════════════════════════════════════════════════
+   FILTER + SORT
+═══════════════════════════════════════════════════ */
+function applyFilters() {
+  const q      = document.getElementById('searchInput').value.trim().toLowerCase();
+  const mode   = document.getElementById('modeFilter').value;
+  const sortV  = document.getElementById('sortSelect').value;
+
+  let rows = [...ALL_ROWS];
+
+  // Search
+  if (q) {
+    rows = rows.filter(r =>
+      (r.first_name + ' ' + r.last_name).toLowerCase().includes(q) ||
+      (r.email || '').toLowerCase().includes(q) ||
+      (r.college || '').toLowerCase().includes(q) ||
+      (r.reg_id || '').toLowerCase().includes(q) ||
+      (r.team_name || '').toLowerCase().includes(q)
+    );
+  }
+
+  // Mode filter
+  if (mode) rows = rows.filter(r => r.participation_type === mode);
+
+  // Sort
+  rows.sort((a, b) => {
+    if (sortV === 'newest') return new Date(b.created_at) - new Date(a.created_at);
+    if (sortV === 'oldest') return new Date(a.created_at) - new Date(b.created_at);
+    if (sortV === 'name')   return (a.first_name || '').localeCompare(b.first_name || '');
+    if (sortV === 'college')return (a.college || '').localeCompare(b.college || '');
+    return 0;
+  });
+
+  SHOWN_ROWS = rows;
+
+  const meta = document.getElementById('resultsMeta');
+  if (q || mode) {
+    meta.innerHTML = `Showing <strong>${rows.length}</strong> of <strong>${ALL_ROWS.length}</strong> registrations`;
+  } else {
+    meta.innerHTML = `<strong>${rows.length}</strong> total registrations`;
+  }
+
+  renderTable(rows);
+}
+
+function sortBy(key) {
+  const sel = document.getElementById('sortSelect');
+  if (key === 'name')   sel.value = 'name';
+  if (key === 'date')   sel.value = sortState.dir === 'desc' ? 'oldest' : 'newest';
+  sortState = { key, dir: sortState.dir === 'desc' ? 'asc' : 'desc' };
+  applyFilters();
+}
+
+/* ═══════════════════════════════════════════════════
+   TABLE RENDER
+═══════════════════════════════════════════════════ */
+function renderTable(rows) {
+  const tbody = document.getElementById('tableBody');
+  const state = document.getElementById('tableState');
+
+  if (!rows.length) {
+    tbody.innerHTML = '';
+    state.style.display = 'block';
+    state.innerHTML = `
+      <div class="table-state-icon">◎</div>
+      <div class="table-state-title">No results found</div>
+      <div class="table-state-sub">Try adjusting your search or filters</div>`;
+    return;
+  }
+
+  state.style.display = 'none';
+  tbody.innerHTML = rows.map((r, i) => buildRow(r, i + 1)).join('');
+  // Restore expanded state
+  expandedIds.forEach(id => {
+    const detail = document.getElementById('detail-' + id);
+    const btn    = document.getElementById('expandBtn-' + id);
+    if (detail) { detail.classList.add('show'); }
+    if (btn)    { btn.classList.add('open'); btn.textContent = '▲'; }
+  });
+}
+
+function buildRow(r, num) {
+  const name     = sanitize((r.first_name || '') + ' ' + (r.last_name || ''));
+  const email    = sanitize(r.email || '—');
+  const college  = sanitize(r.college || '—');
+  const mode     = r.participation_type || 'individual';
+  const modeBadge= mode === 'team'
+    ? `<span class="mode-badge team">Team</span>`
+    : `<span class="mode-badge solo">Solo</span>`;
+  const source   = sanitize(r.source || '—');
+  const dateStr  = r.created_at
+    ? new Date(r.created_at).toLocaleString('en-IN', { dateStyle:'short', timeStyle:'short' })
+    : '—';
+
+  return `
+    <tr id="row-${r.reg_id}" onclick="">
+      <td><span class="cell-num">${num}</span></td>
+      <td><span class="cell-regid">${sanitize(r.reg_id || '—')}</span></td>
+      <td><span class="cell-name">${name}</span></td>
+      <td><span class="cell-email">${email}</span></td>
+      <td><span class="cell-college" title="${college}">${college}</span></td>
+      <td>${modeBadge}</td>
+      <td><span class="cell-source" title="${source}">${source}</span></td>
+      <td><span class="cell-date">${dateStr}</span></td>
+      <td>
+        <button class="btn-expand" id="expandBtn-${r.reg_id}"
+                onclick="toggleDetail('${r.reg_id}')">▼</button>
+      </td>
+    </tr>
+    <tr class="detail-row" id="detail-${r.reg_id}">
+      <td colspan="9" class="detail-cell">
+        ${buildDetailInner(r)}
+      </td>
+    </tr>`;
+}
+
+function buildDetailInner(r) {
+  const isTeam   = r.participation_type === 'team';
+  const members  = Array.isArray(r.members) ? r.members : [];
+
+  let html = `<div class="detail-inner">`;
+
+  // Contact
+  html += detailBlock('Phone', r.phone || '—');
+  html += detailBlock('Department', r.department || '—');
+  html += detailBlock('Year', r.year_of_study || '—');
+
+  if (isTeam) {
+    html += detailBlock('Team Name', r.team_name || '—');
+    if (members.length) {
+      let mHtml = `<div class="members-list">`;
+      members.forEach((m, i) => {
+        mHtml += `
+          <div class="member-entry ${i === 0 ? 'lead' : ''}">
+            <div class="member-tag ${i === 0 ? 'lead' : 'mem'}">${i === 0 ? '★ Mission Lead' : 'Member ' + (i + 1)}</div>
+            <div class="member-name">${sanitize(m.name || '—')}</div>
+            <div class="member-email">${sanitize(m.email || '—')}</div>
+          </div>`;
+      });
+      mHtml += `</div>`;
+      html += `<div class="detail-block"><div class="detail-key">Team Members</div><div class="detail-val">${mHtml}</div></div>`;
+    }
+  } else {
+    html += detailBlock('Key Skills', r.skills || '—');
+    if (r.solo_why) html += detailBlock('Why InnovateX', r.solo_why);
+  }
+
+  html += detailBlock('Domain Pref.', r.domain_preference || 'No preference');
+  if (r.dietary) html += detailBlock('Dietary / Access', r.dietary);
+  if (r.notes)   html += detailBlock('Notes', r.notes);
+
+  html += `</div>`;
+  return html;
+}
+
+function detailBlock(label, value) {
+  return `<div class="detail-block">
+    <div class="detail-key">${label}</div>
+    <div class="detail-val">${sanitize(String(value))}</div>
+  </div>`;
+}
+
+function toggleDetail(regId) {
+  const detail = document.getElementById('detail-' + regId);
+  const btn    = document.getElementById('expandBtn-' + regId);
+  if (!detail || !btn) return;
+  const isOpen = detail.classList.contains('show');
+  if (isOpen) {
+    detail.classList.remove('show');
+    btn.classList.remove('open');
+    btn.textContent = '▼';
+    expandedIds.delete(regId);
+  } else {
+    detail.classList.add('show');
+    btn.classList.add('open');
+    btn.textContent = '▲';
+    expandedIds.add(regId);
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   EXPORT — EXCEL (.xlsx)
+═══════════════════════════════════════════════════ */
+function exportExcel() {
+  if (!ALL_ROWS.length) { showToast('No data to export', 'error'); return; }
+
+  const rows = ALL_ROWS.map((r, i) => {
+    const members = Array.isArray(r.members) ? r.members : [];
+    const memberStr = members.map((m, j) =>
+      `${j === 0 ? '[Lead]' : '[M' + (j + 1) + ']'} ${m.name} <${m.email}>`
+    ).join(' | ');
+
+    return {
+      '#':                i + 1,
+      'Registration ID':  r.reg_id || '',
+      'First Name':       r.first_name || '',
+      'Last Name':        r.last_name || '',
+      'Email':            r.email || '',
+      'Phone':            r.phone || '',
+      'Year of Study':    r.year_of_study || '',
+      'College':          r.college || '',
+      'Department':       r.department || '',
+      'Participation':    r.participation_type === 'team' ? 'Team' : 'Individual',
+      'Team Name':        r.team_name || '',
+      'Members':          memberStr,
+      'Skills':           r.skills || '',
+      'Why InnovateX':    r.solo_why || '',
+      'Source':           r.source || '',
+      'Domain Preference':r.domain_preference || '',
+      'Dietary / Access': r.dietary || '',
+      'Notes':            r.notes || '',
+      'Registered At':    r.created_at
+        ? new Date(r.created_at).toLocaleString('en-IN', { timeZone:'Asia/Kolkata' })
+        : '',
+    };
+  });
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+
+  // Column widths
+  ws['!cols'] = [
+    {wch:4},{wch:16},{wch:14},{wch:14},{wch:28},{wch:14},{wch:8},
+    {wch:30},{wch:20},{wch:12},{wch:18},{wch:50},{wch:25},{wch:30},
+    {wch:22},{wch:20},{wch:14},{wch:25},{wch:20},
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Registrations');
+
+  // Summary sheet
+  const summaryData = [
+    ['InnovateX 2026 — Registration Summary'],
+    ['Generated', new Date().toLocaleString('en-IN')],
+    [''],
+    ['Total Registrations', ALL_ROWS.length],
+    ['Individual (Solo)',   ALL_ROWS.filter(r => r.participation_type === 'individual').length],
+    ['Teams',              ALL_ROWS.filter(r => r.participation_type === 'team').length],
+    ['Unique Colleges',    new Set(ALL_ROWS.map(r => r.college)).size],
+  ];
+  const ws2 = XLSX.utils.aoa_to_sheet(summaryData);
+  ws2['!cols'] = [{wch:28},{wch:20}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Summary');
+
+  const fileName = `InnovateX_2026_Registrations_${new Date().toISOString().slice(0,10)}.xlsx`;
+  XLSX.writeFile(wb, fileName);
+  showToast('Excel file downloaded — ' + ALL_ROWS.length + ' records', 'success');
+}
+
+/* ═══════════════════════════════════════════════════
+   EXPORT — CSV
+═══════════════════════════════════════════════════ */
+function exportCSV() {
+  if (!ALL_ROWS.length) { showToast('No data to export', 'error'); return; }
+
+  const headers = [
+    'Reg ID','First Name','Last Name','Email','Phone','Year','College',
+    'Department','Mode','Team Name','Members','Skills','Source',
+    'Domain','Dietary','Notes','Registered At'
+  ];
+
+  const csvRows = ALL_ROWS.map(r => {
+    const members = Array.isArray(r.members) ? r.members : [];
+    const memberStr = members.map((m,j)=>`${j===0?'Lead':('M'+(j+1))}: ${m.name} <${m.email}>`).join('; ');
+    return [
+      r.reg_id, r.first_name, r.last_name, r.email, r.phone, r.year_of_study,
+      r.college, r.department,
+      r.participation_type === 'team' ? 'Team' : 'Individual',
+      r.team_name || '', memberStr, r.skills || '', r.source || '',
+      r.domain_preference || '', r.dietary || '', r.notes || '',
+      r.created_at ? new Date(r.created_at).toLocaleString('en-IN') : ''
+    ].map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(',');
+  });
+
+  const csv = [headers.join(','), ...csvRows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `InnovateX_2026_Registrations_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('CSV downloaded — ' + ALL_ROWS.length + ' records', 'success');
+}
+
+/* ═══════════════════════════════════════════════════
+   UI HELPERS
+═══════════════════════════════════════════════════ */
+function setLoadingState() {
+  document.getElementById('tableBody').innerHTML = '';
+  const state = document.getElementById('tableState');
+  state.style.display = 'block';
+  state.innerHTML = `
+    <div class="spinner"></div>
+    <div class="table-state-title">Loading registrations…</div>
+    <div class="table-state-sub">Connecting to Supabase</div>`;
+  document.getElementById('resultsMeta').innerHTML = '';
+  ['statTotal','statSolo','statTeams','statToday','statColleges']
+    .forEach(id => document.getElementById(id).textContent = '—');
+}
+
+function showTableError(msg) {
+  document.getElementById('tableBody').innerHTML = '';
+  const state = document.getElementById('tableState');
+  state.style.display = 'block';
+  state.innerHTML = `
+    <div class="table-state-icon" style="color:var(--red)">⚠</div>
+    <div class="table-state-title">Could not load data</div>
+    <div class="table-state-sub">${sanitize(msg)}</div>
+    <div class="table-state-sub" style="margin-top:10px;color:var(--dust)">
+      Make sure your Supabase RLS SELECT policy is enabled.<br/>
+      See the comment at the top of admin.html for the SQL.
+    </div>`;
+}
+
+let toastTimer;
+function showToast(msg, type = 'success') {
+  const toast = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  toast.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+}
+
+function sanitize(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.appendChild(document.createTextNode(String(str)));
+  return div.innerHTML;
+}
+</script>
+</body>
+</html>

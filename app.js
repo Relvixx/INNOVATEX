@@ -33,7 +33,6 @@ const APP = {
   members: [],
   regId: '',
   fieldTimers: {},      // tracks field focus timers for contextual hints
-  typingTimers: {},     // tracks typing speed
   submitting: false,    // prevents double submission
 };
 
@@ -52,6 +51,7 @@ const EJ = {
    ══════════════════════════════════════════════════════════ */
 
 document.addEventListener('DOMContentLoaded', () => {
+  emailjs.init({ publicKey: EJ.publicKey });
   initAmbientCanvas();
   runLandingSequence();
   initAutofillDetection();
@@ -118,6 +118,8 @@ function initAmbientCanvas() {
   }
 
   function draw() {
+    if (!draw._frame) draw._frame = 0;
+    if (++draw._frame % 2 !== 0) { requestAnimationFrame(draw); return; }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     // Draw connections
@@ -161,7 +163,11 @@ function initAmbientCanvas() {
 
   resize();
   createNodes();
-  draw();
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    canvas.style.display = 'none';
+  } else {
+    draw();
+  }
   window.addEventListener('resize', () => { resize(); createNodes(); });
 }
 
@@ -484,7 +490,7 @@ function validateSection(step) {
     // First name: required, letters/spaces/hyphens, 2-50 chars
     if (!testField('firstName',
       x => x.length >= 2 && VALIDATION.NAME_REGEX.test(x),
-      x => val('firstName').length === 0 ? 'First name is required' : 'Letters only, 2-50 characters'
+      val('firstName').length === 0 ? 'First name is required' : 'Letters only, 2-50 characters'
     )) errors.push('firstName');
 
     // Last name: required, at least 1 char, letters only
@@ -678,9 +684,8 @@ function removeMember(i) {
 function buildReviewPanels() {
   const container = document.getElementById('reviewPanels');
 
-  // Generate reg ID
-  APP.regId = 'INX-' + Math.random().toString(36).substr(2, 8).toUpperCase();
-  document.getElementById('regIdPreviewValue').textContent = APP.regId;
+  // Show placeholder for reg ID
+  document.getElementById('regIdPreviewValue').textContent = 'Generated on submit';
 
   // Reveal reg ID with blur-to-sharp
   setTimeout(() => {
@@ -962,7 +967,7 @@ function buildPayloads(regId) {
   const domain    = document.getElementById('domain').value;
   const dietary   = document.getElementById('dietary').value.trim();
   const notes     = document.getElementById('notes').value.trim();
-  const igNote    = document.getElementById('igQ') ? document.getElementById('igQ').value.trim() : '';
+  const igNote = document.getElementById('sourceDetail') ? document.getElementById('sourceDetail').value.trim() : '';
 
   const mode = APP.mode === 'team' ? 'Team' : 'Solo';
   const teamName = APP.mode === 'team'
@@ -1026,7 +1031,7 @@ function buildPayloads(regId) {
  * Initialize EmailJS and fire both user + admin emails simultaneously.
  */
 async function sendEmails(regId) {
-  emailjs.init({ publicKey: EJ.publicKey });
+
   const { userParams, adminParams } = buildPayloads(regId);
   return Promise.all([
     emailjs.send(EJ.serviceId, EJ.userTemplateId, userParams),
