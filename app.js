@@ -597,15 +597,14 @@ function validateSection(step) {
     }
 
     // ── Payment: UTR Transaction ID is required universally ──
-    if (errors.length === 0) {
-      const txn = val('upiTxnId');
-      if (txn.length < 6) {
-        showFieldError('upiTxnId', txn.length === 0
-          ? 'UPI Transaction ID is required — complete your ₹50 payment first'
-          : 'Transaction ID looks too short — please double-check and re-enter'
-        );
-        errors.push('upiTxnId');
-      }
+    // Runs independently of other errors so both team + payment errors show at once
+    const txn = val('upiTxnId');
+    if (txn.length < 6) {
+      showFieldError('upiTxnId', txn.length === 0
+        ? 'UPI Transaction ID is required — complete your ₹50 payment first'
+        : 'Transaction ID looks too short — please double-check and re-enter'
+      );
+      errors.push('upiTxnId');
     }
   }
 
@@ -1087,6 +1086,7 @@ function buildPayloads(regId) {
   const dietary   = document.getElementById('dietary').value.trim();
   const notes     = document.getElementById('notes').value.trim();
   const igNote = document.getElementById('sourceDetail') ? document.getElementById('sourceDetail').value.trim() : '';
+  const upiTxnId = document.getElementById('upiTxnId') ? document.getElementById('upiTxnId').value.trim() : '';
 
   const mode = APP.mode === 'team' ? 'Team' : 'Solo';
   const teamName = APP.mode === 'team'
@@ -1119,6 +1119,8 @@ function buildPayloads(regId) {
     website:      'ecellmet.com',
     instagram:    '@ecell_met',
     timestamp:    timestamp,
+    upi_txn_id:   upiTxnId || '—',
+    payment_note: 'Your payment of ₹50 has been received. UTR: ' + (upiTxnId || '—'),
   };
 
   const adminParams = {
@@ -1141,6 +1143,8 @@ function buildPayloads(regId) {
     notes:             notes || 'None',
     ig_note:           igNote || 'None',
     timestamp:         timestamp,
+    upi_txn_id:        upiTxnId || '—',
+    payment_status:    'pending (to be verified)',
   };
 
   return { userParams, adminParams };

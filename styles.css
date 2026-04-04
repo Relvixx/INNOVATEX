@@ -1786,6 +1786,37 @@ body.team-mode .trace-line-fill {
     height: 300px;
     filter: blur(40px);
   }
+
+  /* ─ Payment block — mobile ─ */
+  .payment-block {
+    padding: 16px;
+    margin-top: 20px;
+  }
+  .payment-header {
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .payment-title { font-size: 11px; }
+  .payment-amount { font-size: 10px; }
+  .payment-status-badge {
+    font-size: 9px;
+    padding: 3px 9px;
+  }
+  .upi-txn-hint {
+    font-size: 10px;
+    line-height: 1.7;
+    padding: 8px 10px;
+    word-break: break-word;
+    overflow-wrap: break-word;
+  }
+  .upi-steps li {
+    font-size: 11px;
+    padding-left: 26px;
+  }
+  .copy-upi-btn {
+    font-size: 10px;
+    padding: 5px 12px;
+  }
 }
 
 /* ── SMALL MOBILE (≤ 380px) ── */
@@ -1820,6 +1851,38 @@ body.team-mode .trace-line-fill {
   .success-title { font-size: clamp(20px, 6vw, 28px); }
   .success-body { font-size: 11px; }
   .wn-step { font-size: 11px; }
+
+  /* ─ Payment block — very small screens ─ */
+  .payment-block {
+    padding: 12px;
+    margin-top: 16px;
+    border-radius: 10px;
+  }
+  .payment-icon {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    font-size: 13px;
+  }
+  .payment-title { font-size: 10px; }
+  .payment-amount { font-size: 9px; }
+  .payment-status-badge {
+    font-size: 8px;
+    padding: 2px 7px;
+  }
+  .upi-txn-hint {
+    font-size: 9.5px;
+    padding: 8px;
+    line-height: 1.6;
+  }
+  .upi-steps { gap: 8px; }
+  .upi-steps li { font-size: 10.5px; }
+  .upi-steps li::before {
+    width: 17px;
+    height: 17px;
+    font-size: 9px;
+  }
+  #upiIdText { font-size: 10px; }
 }
 
 /* ── SCROLLBAR STYLING ── */
