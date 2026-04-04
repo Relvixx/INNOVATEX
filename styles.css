@@ -1458,31 +1458,71 @@ body.team-mode .trace-line-fill {
   .page { opacity: 1 !important; }
 }
 
-/* ── MOBILE RESPONSIVE ── */
-@media (max-width: 640px) {
+/* ══════════════════════════════════════════════════════════
+   RESPONSIVE DESIGN
+   Breakpoints: 1024px (tablet), 640px (mobile), 380px (small)
+   ══════════════════════════════════════════════════════════ */
+
+/* ── TABLET (≤ 1024px) ── */
+@media (max-width: 1024px) {
   :root {
-    --section-pad-h: 24px;
-    --section-pad-v: 28px;
-    --field-gap: 22px;
-    --input-height: 48px;
-    --text-input: 14px;
+    --max-content-width: 520px;
+    --section-pad-h: 36px;
+    --field-gap: 24px;
   }
 
-  /* Signal trace → horizontal bar at top */
+  .signal-trace {
+    left: 12px;
+  }
+
+  .trace-node-label {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+  }
+
+  .content-area {
+    margin-left: calc(var(--trace-width) + 24px);
+    padding: 0 16px 60px;
+  }
+
+  .hero-meta {
+    gap: 14px;
+    padding: 8px 18px;
+  }
+}
+
+/* ── MOBILE (≤ 640px) ── */
+@media (max-width: 640px) {
+  :root {
+    --section-pad-h: 20px;
+    --section-pad-v: 24px;
+    --field-gap: 20px;
+    --input-height: 48px;
+    --text-input: 16px;     /* ≥ 16px prevents iOS auto-zoom on focus */
+    --text-label: 10.5px;
+    --text-section: 22px;
+    --max-content-width: 100%;
+    --radius: 10px;
+    --radius-lg: 12px;
+  }
+
+  /* ─ Signal trace → horizontal bar at top ─ */
   .signal-trace {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
     bottom: auto;
-    height: 48px;
+    height: 52px;
     width: 100%;
     flex-direction: row;
     padding: 0 16px;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    background: var(--void);
+    gap: 16px;
+    background: rgba(5, 5, 10, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border-rest);
     z-index: 50;
   }
@@ -1493,33 +1533,293 @@ body.team-mode .trace-line-fill {
   }
 
   .trace-node {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     margin-bottom: 0;
   }
   .trace-node-label { display: none; }
+  .trace-node-num { font-size: 8.5px; }
 
+  /* ─ Content area reset ─ */
   .content-area {
     margin-left: 0;
-    padding-top: 64px;
+    padding: 68px 16px 60px;
   }
 
-  /* Mode toggle full width */
-  .mode-option { min-height: 48px; }
+  /* ─ Header ─ */
+  .site-header {
+    padding: 16px 0;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .logo-text { font-size: 11px; }
+  .logo-sub { font-size: 9px; }
+  .logo-icon { width: 34px; height: 34px; }
+  .header-badge { font-size: 9px; padding: 4px 12px; }
 
-  .hero-title { font-size: clamp(36px, 10vw, 56px); }
+  /* ─ Hero ─ */
+  .hero {
+    margin-bottom: 28px;
+  }
+  .hero-eyebrow {
+    font-size: 9.5px;
+    padding: 5px 14px;
+    margin-bottom: 12px;
+    letter-spacing: 0.1em;
+  }
+  .hero-title {
+    font-size: clamp(34px, 12vw, 52px);
+    margin-bottom: 6px;
+  }
+  .hero-tagline {
+    font-size: clamp(12px, 3vw, 15px);
+    letter-spacing: 0.16em;
+    margin-bottom: 14px;
+  }
+  .hero-meta {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 16px;
+    font-size: 11px;
+    border-radius: var(--radius);
+  }
+  .meta-dot {
+    display: none;
+  }
+  .hero-meta span {
+    white-space: nowrap;
+  }
 
-  .btn-row { flex-direction: column-reverse; gap: 10px; }
-  .btn-row .btn { width: 100%; justify-content: center; }
+  /* ─ Form sections ─ */
+  .form-section {
+    padding: var(--section-pad-v) var(--section-pad-h);
+    margin-bottom: 14px;
+    border-radius: var(--radius-lg);
+  }
+  .form-section.sealed {
+    padding: 12px var(--section-pad-h);
+  }
 
+  /* ─ Section header ─ */
+  .section-num { font-size: 10px; }
+  .section-title { font-size: var(--text-section); }
+  .section-desc { font-size: 12px; line-height: 1.6; }
+
+  /* ─ Summary strip ─ */
+  .summary-strip {
+    font-size: 12px;
+    gap: 10px;
+  }
+  .summary-strip .strip-icon { width: 18px; height: 18px; font-size: 9px; }
+  .summary-strip .strip-status { font-size: 9px; }
+
+  /* ─ Mode toggle ─ */
+  .mode-toggle { margin-bottom: 24px; }
+  .mode-option {
+    min-height: 52px;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    padding: 12px 8px;
+  }
+  .mode-label-icon { font-size: 16px; margin-bottom: 2px; }
+
+  /* ─ Input fields — prevent iOS zoom ─ */
+  .field input,
+  .field select,
+  .field textarea {
+    font-size: 16px;          /* critical: prevents iOS safari zoom */
+    padding: 0 14px;
+    height: var(--input-height);
+    border-radius: 8px;
+    appearance: none;          /* standard property */
+    -webkit-appearance: none;  /* reset iOS styling */
+  }
+  .field select {
+    padding-right: 36px;
+    background-position: right 12px center;
+  }
+  .field textarea {
+    padding: 12px 14px;
+    min-height: 90px;
+    font-size: 16px;
+  }
+  .field label {
+    font-size: var(--text-label);
+    letter-spacing: 0.1em;
+  }
+
+  /* ─ Two-column rows → single column ─ */
+  .row-2 {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  /* ─ Skill tags ─ */
+  .skill-tags { gap: 6px; }
+  .skill-tag {
+    font-size: 10px;
+    padding: 4px 12px;
+  }
+
+  /* ─ Info box ─ */
+  .info-box {
+    padding: 14px 16px;
+    margin-bottom: 20px;
+  }
+  .info-box-title { font-size: 10px; }
+  .info-box p { font-size: 12px; }
+
+  /* ─ Member cards ─ */
+  .member-bar { padding: 10px 14px; }
+  .member-fields {
+    padding: 14px;
+    gap: 12px;
+  }
+  .member-tag { font-size: 9px; padding: 3px 10px; }
+
+  /* ─ Buttons ─ */
+  .btn-row {
+    flex-direction: column-reverse;
+    gap: 10px;
+    margin-top: 28px;
+  }
+  .btn-row .btn {
+    width: 100%;
+    justify-content: center;
+    min-height: 50px;
+  }
+  .btn {
+    font-size: 12px;
+    padding: 14px 20px;
+    letter-spacing: 0.08em;
+  }
+  .btn-submit {
+    padding: 16px 24px;
+    min-width: unset;
+    width: 100%;
+    font-size: 12px;
+  }
+
+  /* ─ Review panels ─ */
+  .review-panel-head { padding: 12px 14px; }
+  .review-panel-title {
+    font-size: 11px;
+    gap: 8px;
+    letter-spacing: 0.08em;
+  }
+  .review-panel-toggle { font-size: 9px; }
+  .rrow {
+    padding: 8px 14px;
+    font-size: 12px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .rval {
+    text-align: left;
+    max-width: 100%;
+    word-break: break-word;
+  }
+  .rkey { font-size: 11px; }
+
+  /* ─ Registration ID ─ */
+  .reg-id-preview { padding: 14px; }
+  .reg-id-preview .reg-value { font-size: 16px; letter-spacing: 0.06em; }
+
+  /* ─ Consent row ─ */
+  .consent-row {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  .consent-row label { font-size: 11px; line-height: 1.6; }
+  .consent-row input[type="checkbox"] { width: 20px; height: 20px; }
+
+  /* ─ Server error banner ─ */
+  .server-error-banner { padding: 12px 14px; gap: 10px; }
+  .server-error-banner .seb-text { font-size: 12px; }
+
+  /* ─ Success state ─ */
+  .success-state { padding: 24px 0 16px; }
+  .success-bloom { height: 160px; margin-bottom: 24px; }
+  .success-bloom .bloom-check { font-size: 28px; }
+  .success-reg-id { font-size: 15px; letter-spacing: 0.08em; }
+  .success-title { font-size: clamp(22px, 6vw, 32px); margin-bottom: 18px; }
+  .success-body { font-size: 12px; margin-bottom: 24px; }
+  .what-next { padding: 18px 16px; }
+  .wn-title { font-size: 10px; margin-bottom: 12px; }
+  .wn-step { font-size: 12px; gap: 10px; }
+  .wn-num { width: 22px; height: 22px; font-size: 9px; }
+
+  /* ─ Global error ─ */
+  .global-err { font-size: 12px; padding: 10px 14px; }
+
+  /* ─ Footer ─ */
+  .form-footer {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+    margin-top: 24px;
+    padding-top: 16px;
+    font-size: 10px;
+  }
+  .footer-links { gap: 12px; }
+
+  /* ─ Tooltip hidden on mobile ─ */
   .field-tooltip { display: none; }
+
+  /* ─ Autocomplete dropdown ─ */
+  .autocomplete-dropdown { max-height: 160px; }
+  .autocomplete-item { padding: 10px 14px; font-size: 13px; }
+
+  /* ─ Source prompt ─ */
+  .source-prompt { padding: 12px 14px; }
+  .source-prompt-text { font-size: 12px; }
+  .source-prompt input { font-size: 16px !important; }
+
+  /* ─ Ambient effects — reduced for performance ─ */
+  .ambient-orb {
+    width: 300px;
+    height: 300px;
+    filter: blur(40px);
+  }
 }
 
+/* ── SMALL MOBILE (≤ 380px) ── */
 @media (max-width: 380px) {
   :root {
-    --section-pad-h: 16px;
+    --section-pad-h: 14px;
+    --section-pad-v: 20px;
+    --field-gap: 18px;
   }
-  .hero-meta { padding: 8px 16px; font-size: 11px; gap: 12px; }
+
+  .hero-title { font-size: clamp(28px, 12vw, 40px); }
+  .hero-tagline { font-size: 11px; letter-spacing: 0.12em; }
+  .hero-meta { padding: 8px 12px; font-size: 10px; gap: 8px; }
+
+  .signal-trace { gap: 10px; }
+  .trace-node { width: 26px; height: 26px; }
+
+  .section-title { font-size: 20px; }
+  .section-desc { font-size: 11px; }
+
+  .mode-option { font-size: 11px; padding: 10px 6px; }
+  .mode-label-icon { font-size: 14px; }
+
+  .btn { font-size: 11px; padding: 12px 16px; }
+  .btn-submit { font-size: 11px; padding: 14px 16px; }
+
+  .consent-row label { font-size: 10.5px; }
+
+  .review-panel-title { font-size: 10px; }
+  .rrow { font-size: 11px; padding: 8px 12px; }
+
+  .success-title { font-size: clamp(20px, 6vw, 28px); }
+  .success-body { font-size: 11px; }
+  .wn-step { font-size: 11px; }
 }
 
 /* ── SCROLLBAR STYLING ── */

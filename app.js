@@ -1038,6 +1038,48 @@ async function sendEmails(regId) {
    SUBMIT SEQUENCE — 1.4s choreography + EmailJS
    ══════════════════════════════════════════════════════════ */
 
+/**
+ * Translate raw error codes/messages into plain, user-friendly language.
+ * Users should immediately understand what went wrong and how to fix it.
+ */
+function classifyError(err) {
+  const msg = (err && (err.message || err.toString() || '')).toLowerCase();
+  const code = err?.code || '';
+
+  // ── Duplicate email (DB unique constraint violation) ──
+  if (code === '23505' || msg.includes('unique') || msg.includes('duplicate') || msg.includes('already registered')) {
+    return 'This email address has already been used to register for InnovateX 2026. Each participant can only register once. If you need to update your registration, please contact us at @ecell_met on Instagram.';
+  }
+
+  // ── Rate limiting ──
+  if (msg.includes('too many') || msg.includes('rate limit') || msg.includes('429')) {
+    return 'You\'ve submitted too many requests in a short time. Please wait a minute and try again.';
+  }
+
+  // ── Network / connection errors ──
+  if (msg.includes('failed to fetch') || msg.includes('networkerror') || msg.includes('network') || msg.includes('timeout') || msg.includes('load failed')) {
+    return 'We couldn\'t connect to our server. Please check your internet connection and try again.';
+  }
+
+  // ── Server-side validation errors (from Edge Function) ──
+  if (msg.includes('required') || msg.includes('invalid') || msg.includes('format') || msg.includes('must be') || msg.includes('characters')) {
+    return err.message; // These are already descriptive from the Edge Function
+  }
+
+  // ── Server configuration / 500 errors ──
+  if (msg.includes('server') || msg.includes('500') || msg.includes('internal')) {
+    return 'Something went wrong on our end. Please try again in a few minutes. If the problem persists, contact us at @ecell_met on Instagram.';
+  }
+
+  // ── Permission / auth errors ──
+  if (msg.includes('permission') || msg.includes('denied') || msg.includes('unauthorized') || msg.includes('403') || msg.includes('401')) {
+    return 'Your session may have expired. Please refresh the page and try submitting again.';
+  }
+
+  // ── Fallback: unknown error ──
+  return 'Something unexpected happened and your registration could not be completed. Please try again. If this keeps happening, reach out to us at @ecell_met on Instagram for help.';
+}
+
 async function submitForm() {
   // Prevent double submission
   if (APP.submitting) return;
@@ -1112,8 +1154,11 @@ async function submitForm() {
     const result = await response.json();
 
     if (!response.ok) {
-      const errMsg = result.error || 'Registration failed. Please try again.';
-      throw new Error(errMsg);
+      // Create an error with the server message for classifyError() to process
+      const serverErr = new Error(result.error || 'Registration failed');
+      if (response.status === 409) serverErr.code = '23505'; // duplicate
+      if (response.status === 429) serverErr.code = '429';   // rate limit
+      throw serverErr;
     }
 
     // Success — use server-generated reg_id if available
@@ -1141,10 +1186,10 @@ async function submitForm() {
         .select();
 
       if (error) {
-        if (error.code === '23505' || (error.message && error.message.includes('unique'))) {
-          throw new Error('This email is already registered for InnovateX 2026.');
-        }
-        throw error;
+        // Preserve the original error code for classifyError()
+        const dbErr = new Error(error.message || 'Database error');
+        dbErr.code = error.code;
+        throw dbErr;
       }
 
       // Fallback DB succeeded — now try emails
@@ -1175,30 +1220,52 @@ async function submitForm() {
       btnText.textContent = 'Confirm Entry';
       APP.submitting = false;
 
-      showServerError(fallbackErr.message || 'Registration failed. Please check your details and try again.');
+      // Convert raw error into user-friendly message
+      const friendlyMsg = classifyError(fallbackErr);
+      showServerError(friendlyMsg, fallbackErr);
       document.getElementById('serverError').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
 }
 
 /**
- * Show the server error banner with a specific message.
+ * Show the server error banner with a user-friendly message.
+ * If the error is a duplicate email, also highlight the email field.
  */
-function showServerError(message) {
+function showServerError(message, originalErr) {
   const banner = document.getElementById('serverError');
   const text = document.getElementById('serverErrorText');
   if (banner && text) {
     text.textContent = message;
     banner.classList.add('show');
   }
+
+  // If it's a duplicate email error, highlight the email field so
+  // the user knows exactly which field caused the problem
+  if (originalErr) {
+    const errMsg = (originalErr.message || '').toLowerCase();
+    const code = originalErr.code || '';
+    if (code === '23505' || errMsg.includes('unique') || errMsg.includes('duplicate') || errMsg.includes('already registered')) {
+      showFieldError('email', 'This email is already registered — use a different email address');
+
+      // Navigate back to Step 1 so the user can see the highlighted email field
+      if (APP.step > 0) {
+        // Unseal and activate section 0 (identity)
+        for (let i = APP.step; i >= 1; i--) {
+          goBack(i);
+        }
+      }
+    }
+  }
 }
 
 /**
- * Hide the server error banner.
+ * Hide the server error banner and clear any duplicate-related field errors.
  */
 function hideServerError() {
   const banner = document.getElementById('serverError');
   if (banner) banner.classList.remove('show');
+  clearFieldError('email');
 }
 
 function wait(ms) {
