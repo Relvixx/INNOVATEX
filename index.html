@@ -300,24 +300,28 @@
 
   </div>
 
-  <!-- Transaction ID input -->
+  <!-- Screenshot upload -->
   <div class="fields" style="margin-top:20px;">
     <div class="field">
-      <label for="upiTxnId">
-        UPI TRANSACTION ID / UTR NUMBER <span class="req">*</span>
+      <label for="paymentScreenshot">
+        PAYMENT SCREENSHOT <span class="req">*</span>
       </label>
-      <input type="text" id="upiTxnId"
-             placeholder="e.g. 123456789012 or T25040112345"
-             maxlength="50"
-             oninput="this.value = this.value.toUpperCase(); onTxnInput();"
-             aria-describedby="e-upiTxnId"/>
-      <div class="field-error-msg" id="e-upiTxnId" role="alert">
-        Please enter your UPI Transaction ID (found in your payment app history)
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('paymentScreenshot').click()">
+        <div class="upload-icon">↑</div>
+        <div class="upload-primary">Tap to upload your payment screenshot</div>
+        <div class="upload-secondary">JPG, PNG or WebP · Max 5 MB</div>
+        <input type="file" id="paymentScreenshot" accept="image/jpeg,image/png,image/webp,image/gif"
+               style="display:none" onchange="onScreenshotSelect(this)" aria-describedby="e-paymentScreenshot"/>
+      </div>
+      <div class="upload-preview" id="uploadPreview">
+        <img id="previewImg" src="" alt="Payment screenshot preview"/>
+        <button type="button" class="upload-remove" onclick="removeScreenshot()" aria-label="Remove screenshot">✕ Remove</button>
+      </div>
+      <div class="field-error-msg" id="e-paymentScreenshot" role="alert">
+        Please upload a screenshot of your payment
       </div>
       <div class="upi-txn-hint">
-        📱 GPay → History → Transaction ID &nbsp;·&nbsp;
-        PhonePe → History → UTR No. &nbsp;·&nbsp;
-        Paytm → History → Order ID
+        📱 Take a screenshot of the payment confirmation screen in GPay, PhonePe, or Paytm after paying
       </div>
     </div>
   </div>

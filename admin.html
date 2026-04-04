@@ -727,7 +727,7 @@ function applyFilters() {
       (r.college || '').toLowerCase().includes(q) ||
       (r.reg_id || '').toLowerCase().includes(q) ||
       (r.team_name          || '').toLowerCase().includes(q) ||
-      (r.upi_transaction_id || '').toLowerCase().includes(q)
+      (r.payment_screenshot_url || '').toLowerCase().includes(q)
     );
   }
 
@@ -870,14 +870,23 @@ function buildDetailInner(r) {
   if (r.notes)   html += detailBlock('Notes', r.notes);
 
   // ── Payment section (all registrations) ──
-  const ps       = r.payment_status || 'pending';
-  const txnId    = r.upi_transaction_id || '—';
+  const ps            = r.payment_status || 'pending';
+  const screenshotUrl = r.payment_screenshot_url || null;
   const isVerified = ps === 'verified';
 
   html += `
     <div class="detail-block">
-      <div class="detail-key">UPI Transaction ID</div>
-      <div class="detail-val mono">${sanitize(txnId)}</div>
+      <div class="detail-key">Payment Screenshot</div>
+      <div class="detail-val">${
+        screenshotUrl
+          ? `<a href="${sanitize(screenshotUrl)}" target="_blank" rel="noopener"
+               style="color:var(--ice);text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+               <img src="${sanitize(screenshotUrl)}" alt="Payment screenshot"
+                    style="width:64px;height:48px;object-fit:cover;border-radius:4px;border:1px solid var(--ice-border);vertical-align:middle;"/>
+               View full screenshot ↗
+             </a>`
+          : '<span style="color:var(--ghost)">Not uploaded</span>'
+      }</div>
     </div>
     <div class="detail-block">
       <div class="detail-key">Payment Status</div>
@@ -982,7 +991,7 @@ function exportExcel() {
       'Domain Preference':r.domain_preference || '',
       'Dietary / Access': r.dietary || '',
       'Notes':            r.notes || '',
-      'UPI Transaction ID': r.upi_transaction_id || '',
+      'Payment Screenshot URL': r.payment_screenshot_url || '',
       'Payment Status':     r.payment_status || '',
       'Registered At':    r.created_at
         ? new Date(r.created_at).toLocaleString('en-IN', { timeZone:'Asia/Kolkata' })
@@ -1034,7 +1043,7 @@ function exportCSV() {
     'Reg ID','First Name','Last Name','Email','Phone','Year','College',
     'Department','Mode','Team Name','Members','Skills','Source',
     'Domain','Dietary','Notes','Registered At',
-    'UPI Txn ID', 'Payment Status'
+    'Payment Screenshot URL', 'Payment Status'
   ];
 
   const csvRows = ALL_ROWS.map(r => {
@@ -1047,7 +1056,7 @@ function exportCSV() {
       r.team_name || '', memberStr, r.skills || '', r.source || '',
       r.domain_preference || '', r.dietary || '', r.notes || '',
       r.created_at ? new Date(r.created_at).toLocaleString('en-IN') : '',
-      r.upi_transaction_id || '', r.payment_status || ''
+      r.payment_screenshot_url || '', r.payment_status || ''
     ].map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(',');
   });
 

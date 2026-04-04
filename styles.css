@@ -1913,6 +1913,94 @@ body.team-mode .trace-line-fill {
 }
 
 /* ════════════════════════════════════════════════════════
+   SCREENSHOT UPLOAD
+   ════════════════════════════════════════════════════════ */
+
+.upload-zone {
+  border: 1.5px dashed rgba(74,240,255,0.3);
+  border-radius: var(--radius);
+  padding: 28px 20px;
+  background: rgba(74,240,255,0.03);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 200ms ease, background 200ms ease;
+  text-align: center;
+  user-select: none;
+}
+.upload-zone:hover {
+  border-color: rgba(74,240,255,0.55);
+  background: rgba(74,240,255,0.07);
+}
+.upload-icon {
+  font-size: 26px;
+  color: var(--ice);
+  opacity: 0.7;
+  line-height: 1;
+}
+.upload-primary {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--silver);
+  font-weight: 500;
+}
+.upload-secondary {
+  font-size: 11px;
+  color: var(--dust);
+}
+
+/* Preview */
+.upload-preview {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.upload-preview.show {
+  display: flex;
+}
+.upload-preview img {
+  width: 100%;
+  max-width: 320px;
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: var(--radius);
+  border: 1px solid rgba(74,240,255,0.25);
+  background: var(--lift);
+}
+.upload-remove {
+  background: none;
+  border: 1px solid rgba(232,25,44,0.3);
+  border-radius: 6px;
+  color: var(--signal-red);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 5px 14px;
+  cursor: pointer;
+  transition: background 180ms ease;
+}
+.upload-remove:hover {
+  background: rgba(232,25,44,0.08);
+}
+
+/* Mobile — 640px */
+@media (max-width: 640px) {
+  .upload-zone { padding: 22px 16px; }
+  .upload-icon { font-size: 22px; }
+  .upload-primary { font-size: 12px; }
+  .upload-secondary { font-size: 10px; }
+  .upload-preview img { max-height: 200px; }
+}
+
+/* Mobile — 380px */
+@media (max-width: 380px) {
+  .upload-zone { padding: 18px 12px; }
+  .upload-primary { font-size: 11px; }
+}
+
+/* ════════════════════════════════════════════════════════
    UPI PAYMENT BLOCK
    ════════════════════════════════════════════════════════ */
 

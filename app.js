@@ -338,12 +338,14 @@ function buildSummaryStrip(step) {
       return `${fn} ${ln} · ${em}`;
     },
     1: () => {
-      const txn = val('upiTxnId');
+      const input = document.getElementById('paymentScreenshot');
+      const hasFile = input && input.files && input.files.length > 0;
+      const payNote = hasFile ? '₹50 paid · Screenshot uploaded' : '₹50 paid';
       if (APP.mode === 'team') {
         const tn = val('teamName');
-        return `Team: ${tn} · ${APP.members.length} members · ₹50 paid · UTR: ${txn || '—'}`;
+        return `Team: ${tn} · ${APP.members.length} members · ${payNote}`;
       }
-      return `Solo · Skills: ${val('soloSkills')} · ₹50 paid · UTR: ${txn || '—'}`;
+      return `Solo · Skills: ${val('soloSkills')} · ${payNote}`;
     },
     2: () => {
       const src = val('source');
@@ -596,15 +598,15 @@ function validateSection(step) {
 
     }
 
-    // ── Payment: UTR Transaction ID is required universally ──
-    // Runs independently of other errors so both team + payment errors show at once
-    const txn = val('upiTxnId');
-    if (txn.length < 6) {
-      showFieldError('upiTxnId', txn.length === 0
-        ? 'UPI Transaction ID is required — complete your ₹50 payment first'
-        : 'Transaction ID looks too short — please double-check and re-enter'
-      );
-      errors.push('upiTxnId');
+    // ── Payment: Screenshot is required universally ──
+    const screenshotInput = document.getElementById('paymentScreenshot');
+    const hasScreenshot = screenshotInput && screenshotInput.files && screenshotInput.files.length > 0;
+    if (!hasScreenshot) {
+      showFieldError('paymentScreenshot', 'Please upload a screenshot of your ₹50 payment before continuing');
+      errors.push('paymentScreenshot');
+      // Scroll to upload zone
+      const zone = document.getElementById('uploadZone');
+      if (zone) zone.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
 
@@ -739,7 +741,7 @@ function buildReviewPanels() {
     const rows = [
       ['Team Name', tn],
       ['Members',   `${APP.members.length} operatives`],
-      ['Payment',   `₹50 paid · UTR: ${val('upiTxnId')}`],
+      ['Payment', '₹50 paid · Screenshot uploaded ✓'],
     ];
     APP.members.forEach((m, i) => {
       rows.push([i === 0 ? 'Mission Lead' : `Member ${i + 1}`, m.name || '—']);
@@ -751,7 +753,7 @@ function buildReviewPanels() {
     panelsHTML += buildReviewPanel('Operative Profile', '🔒', [
       ['Key Skills', skills],
       ['Experience', exp],
-      ['Payment',   `₹50 paid · UTR: ${val('upiTxnId')}`],
+      ['Payment', '₹50 paid · Screenshot uploaded ✓'],
     ]);
   }
 
@@ -868,22 +870,93 @@ function copyUpiId() {
 }
 
 /**
- * Live feedback as the user types their transaction ID.
- * Updates the UNPAID / ENTERED badge in real time.
+ * Handles screenshot file selection — shows preview and updates badge.
  */
-function onTxnInput() {
-  const v     = val('upiTxnId');
+function onScreenshotSelect(input) {
+  const file = input.files[0];
   const badge = document.getElementById('payStatusBadge');
-  if (!badge) return;
+  const zone = document.getElementById('uploadZone');
+  const preview = document.getElementById('uploadPreview');
+  const img = document.getElementById('previewImg');
 
-  if (v.length >= 6) {
-    badge.textContent = 'ID ENTERED';
+  if (!file) return;
+
+  // Validate type
+  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  if (!allowed.includes(file.type)) {
+    showFieldError('paymentScreenshot', 'Please upload an image file (JPG, PNG, or WebP)');
+    input.value = '';
+    return;
+  }
+
+  // Validate size — 5 MB max
+  if (file.size > 5 * 1024 * 1024) {
+    showFieldError('paymentScreenshot', 'Screenshot must be under 5 MB — please compress the image and try again');
+    input.value = '';
+    return;
+  }
+
+  // Show preview
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    img.src = e.target.result;
+    zone.style.display = 'none';
+    preview.classList.add('show');
+    clearFieldError('paymentScreenshot');
+  };
+  reader.readAsDataURL(file);
+
+  // Update badge
+  if (badge) {
+    badge.textContent = 'UPLOADED';
     badge.classList.add('entered');
-    clearFieldError('upiTxnId');
-  } else {
+  }
+}
+
+/**
+ * Removes the selected screenshot and resets the upload zone.
+ */
+function removeScreenshot() {
+  const input = document.getElementById('paymentScreenshot');
+  const zone = document.getElementById('uploadZone');
+  const preview = document.getElementById('uploadPreview');
+  const img = document.getElementById('previewImg');
+  const badge = document.getElementById('payStatusBadge');
+
+  input.value = '';
+  img.src = '';
+  preview.classList.remove('show');
+  zone.style.display = '';
+
+  if (badge) {
     badge.textContent = 'UNPAID';
     badge.classList.remove('entered');
   }
+}
+
+/**
+ * Uploads the payment screenshot to Supabase Storage.
+ * Returns the public URL string on success, throws on failure.
+ */
+async function uploadScreenshot(regId) {
+  const input = document.getElementById('paymentScreenshot');
+  const file = input ? input.files[0] : null;
+  if (!file) return null;
+
+  const ext = file.name.split('.').pop() || 'jpg';
+  const path = `${regId}.${ext}`;
+
+  const { data, error } = await db.storage
+    .from('payment-screenshots')
+    .upload(path, file, { contentType: file.type, upsert: false });
+
+  if (error) throw new Error('Screenshot upload failed: ' + error.message);
+
+  const { data: urlData } = db.storage
+    .from('payment-screenshots')
+    .getPublicUrl(path);
+
+  return urlData.publicUrl;
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -1071,7 +1144,7 @@ function hideAllTooltips() {
  * Build email template parameters for both user and admin emails.
  * Reads form fields and returns { userParams, adminParams }.
  */
-function buildPayloads(regId) {
+function buildPayloads(regId, screenshotUrl) {
   const firstName = document.getElementById('firstName').value.trim();
   const lastName  = document.getElementById('lastName').value.trim();
   const fullName  = firstName + ' ' + lastName;
@@ -1086,6 +1159,10 @@ function buildPayloads(regId) {
   const dietary   = document.getElementById('dietary').value.trim();
   const notes     = document.getElementById('notes').value.trim();
   const igNote = document.getElementById('sourceDetail') ? document.getElementById('sourceDetail').value.trim() : '';
+  const paymentNote = screenshotUrl
+    ? `₹50 paid · Screenshot: ${screenshotUrl}`
+    : '₹50 paid · Screenshot on file';
+  const screenshotLink = screenshotUrl || 'Not available';
   const upiTxnId = document.getElementById('upiTxnId') ? document.getElementById('upiTxnId').value.trim() : '';
 
   const mode = APP.mode === 'team' ? 'Team' : 'Solo';
@@ -1119,8 +1196,7 @@ function buildPayloads(regId) {
     website:      'ecellmet.com',
     instagram:    '@ecell_met',
     timestamp:    timestamp,
-    upi_txn_id:   upiTxnId || '—',
-    payment_note: 'Your payment of ₹50 has been received. UTR: ' + (upiTxnId || '—'),
+    payment_note: paymentNote,
   };
 
   const adminParams = {
@@ -1141,10 +1217,10 @@ function buildPayloads(regId) {
     domain:            domain || 'No preference',
     dietary:           dietary || 'None',
     notes:             notes || 'None',
-    ig_note:           igNote || 'None',
-    timestamp:         timestamp,
-    upi_txn_id:        upiTxnId || '—',
-    payment_status:    'pending (to be verified)',
+    ig_note:              igNote || 'None',
+    timestamp:            timestamp,
+    payment_screenshot:   screenshotLink,
+    payment_status:       'pending (to be verified)',
   };
 
   return { userParams, adminParams };
@@ -1153,9 +1229,9 @@ function buildPayloads(regId) {
 /**
  * Initialize EmailJS and fire both user + admin emails simultaneously.
  */
-async function sendEmails(regId) {
+async function sendEmails(regId, screenshotUrl) {
 
-  const { userParams, adminParams } = buildPayloads(regId);
+  const { userParams, adminParams } = buildPayloads(regId, screenshotUrl);
   return Promise.all([
     emailjs.send(EJ.serviceId, EJ.userTemplateId, userParams),
     emailjs.send(EJ.serviceId, EJ.adminTemplateId, adminParams),
@@ -1242,6 +1318,15 @@ async function submitForm() {
   const regId = 'INX-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substr(2, 4).toUpperCase();
   APP.regId = regId;
 
+  // ── Upload payment screenshot to Supabase Storage ──
+  let screenshotUrl = null;
+  try {
+    screenshotUrl = await uploadScreenshot(regId);
+  } catch (uploadErr) {
+    console.warn('Screenshot upload failed — proceeding without URL:', uploadErr);
+    // Non-fatal: registration continues even if upload fails
+  }
+
   // ── Build sanitized payload for Supabase ──
   const payload = {
     reg_id: regId,
@@ -1266,8 +1351,8 @@ async function submitForm() {
     domain_preference: val('domain') || null,
     dietary: val('dietary') || null,
     notes: val('notes') || null,
-    upi_transaction_id: val('upiTxnId'),
-    payment_status:     'pending',
+    payment_screenshot_url: screenshotUrl || null,
+    payment_status:         'pending',
   };
 
   try {
@@ -1296,7 +1381,7 @@ async function submitForm() {
 
     // Fire EmailJS emails (non-blocking for DB success)
     try {
-      await sendEmails(APP.regId);
+      await sendEmails(APP.regId, screenshotUrl);
       clearInterval(textCycle);
       showSuccess(APP.regId, false);
     } catch (emailErr) {
@@ -1324,7 +1409,7 @@ async function submitForm() {
 
       // Fallback DB succeeded — now try emails
       try {
-        await sendEmails(APP.regId);
+        await sendEmails(APP.regId, screenshotUrl);
         clearInterval(textCycle);
         showSuccess(APP.regId, false);
       } catch (emailErr) {
