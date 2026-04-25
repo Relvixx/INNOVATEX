@@ -530,7 +530,6 @@ td{padding:12px 16px;font-size:12px;vertical-align:middle}
         <option value="">All Payments</option>
         <option value="pending">Pending Only</option>
         <option value="verified">Verified Only</option>
-        <option value="not_required">N/A (Solo)</option>
       </select>
       <select class="filter-select" id="sortSelect" onchange="applyFilters()">
         <option value="newest">Newest First</option>
@@ -1083,7 +1082,7 @@ function setLoadingState() {
     <div class="table-state-title">Loading registrations…</div>
     <div class="table-state-sub">Connecting to Supabase</div>`;
   document.getElementById('resultsMeta').innerHTML = '';
-  ['statTotal','statSolo','statTeams','statToday','statColleges']
+  ['statTotal','statSolo','statTeams','statToday','statColleges','statVerified']
     .forEach(id => document.getElementById(id).textContent = '—');
 }
 

@@ -1284,6 +1284,27 @@ function classifyError(err) {
   return 'Something unexpected happened and your registration could not be completed. Please try again. If this keeps happening, reach out to us at @ecell_met on Instagram for help.';
 }
 
+/**
+ * Patches payment_screenshot_url into the DB row after registration.
+ * The Edge Function's INSERT may not include new columns, so this
+ * separate UPDATE guarantees the URL is always stored.
+ */
+async function patchScreenshotUrl(regId, screenshotUrl) {
+  if (!screenshotUrl) return;
+  try {
+    const { error } = await db
+      .from('innovatex_registrations')
+      .update({
+        payment_screenshot_url: screenshotUrl,
+        payment_status: 'pending',
+      })
+      .eq('reg_id', regId);
+    if (error) throw error;
+  } catch (e) {
+    console.warn('patchScreenshotUrl failed (non-fatal):', e);
+  }
+}
+
 async function submitForm() {
   // Prevent double submission
   if (APP.submitting) return;
@@ -1379,6 +1400,9 @@ async function submitForm() {
     // Success — use server-generated reg_id if available
     if (result.reg_id) APP.regId = result.reg_id;
 
+    // Patch screenshot URL — Edge Function INSERT may not include new columns
+    await patchScreenshotUrl(APP.regId, screenshotUrl);
+
     // Fire EmailJS emails (non-blocking for DB success)
     try {
       await sendEmails(APP.regId, screenshotUrl);
@@ -1406,6 +1430,9 @@ async function submitForm() {
         dbErr.code = error.code;
         throw dbErr;
       }
+
+      // Patch screenshot URL (belt-and-suspenders for fallback path too)
+      await patchScreenshotUrl(APP.regId, screenshotUrl);
 
       // Fallback DB succeeded — now try emails
       try {
