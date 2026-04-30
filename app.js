@@ -48,9 +48,9 @@ const EJ = {
 
 /* ── UPI PAYMENT CONFIG ── */
 const UPI = {
-  id:     'roshanbhagat162005@oksbi',   // ← REPLACE with your actual UPI ID, e.g. ecellmet@okaxis
+  id:     '8983707673@fam',
   name:   'MET E-Cell',
-  amount: 50,
+  amount: 100,
   note:   'InnovateX 2026 Team Fee',
 };
 

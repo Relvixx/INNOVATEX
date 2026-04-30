@@ -276,6 +276,6 @@ Distributed under the MIT License. See `LICENSE` for full terms.
 
 <div align="center">
 
-<sub>Built with ♥ by Relvixx — InnovateX 2026 — © 2026</sub>
+<sub>Created by Relvixx — InnovateX 2026 — © 2026</sub>
 
 </div>
